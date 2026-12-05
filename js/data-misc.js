@@ -142,7 +142,7 @@ EHW.competitions = [
     prepare: ['模拟电子技术', '数字电子技术', '单片机', '电子测量', '信号处理', '自动控制', '电源技术', '通信'],
     modules: ['模拟电子技术', '数字电子技术', '单片机', '电子测量', '信号处理', '自动控制', '电源技术', '通信'],
     practice: ['电感电容测量', '信号调制识别与参数估计', '单目视觉目标物测量', '电路模型探究', '电力电子测量与控制', '超声定位', '自动避障小车'],
-    note: '具体题目和当届规则以官方发布为准。'
+    note: '题目、报名与当届规则以组委会官网（nuedc.xjtu.edu.cn）、所在赛区和学校通知为准；报名由学校统一办理。nuedc.org 为第三方试题整理站。'
   },
   {
     id: 'chuangxin',
@@ -278,8 +278,9 @@ EHW.resources = [
   {
     id: 'contest', name: '官方赛事',
     items: [
-      { name: '全国大学生电子设计竞赛官网', type: '官方网站', use: '查看赛程、规则与通知', stage: '第二年 Q3 前', official: true, url: 'https://nuedc.org/', checked: '2026-12-05' },
-      { name: '历届赛题', type: '官方题库', use: '按题型做限时训练', stage: '第二年 Q3', official: true, url: 'https://nuedc.org/problems/', checked: '2026-12-05' },
+      { name: '全国大学生电子设计竞赛组委会官网', type: '官方网站', use: '当届通知、主要元器件与仪器设备清单、发题时间', stage: '报名与备赛期', official: true, url: 'http://nuedc.xjtu.edu.cn/', checked: '2026-12-05', note: '报名由所在学校统一向赛区组委会办理，请同步关注学校教务通知；各赛区另有赛区官网。' },
+      { name: '电赛官方培训网', type: '官方平台', use: '组委会授权的培训资源、往届回顾与论坛', stage: '第二年 Q3', official: true, url: 'https://www.nuedc-training.com.cn/', checked: '2026-12-05', note: '赛区信息也可查看所在赛区官网，如上海赛区 nuedc-sh.sjtu.edu.cn、陕西赛区 nuedc.xidian.edu.cn。' },
+      { name: '电赛历年试题整理（nuedc.org）', type: '第三方题库', use: '查找历届赛题做限时训练，附器件手册与学习笔记', stage: '第二年 Q3', official: false, url: 'https://nuedc.org/', checked: '2026-12-05', note: '该站首页自述为个人整理的非官方网站；报名与规则请以上方组委会官网和学校通知为准。' },
       { name: '中国国际大学生创新大赛', type: '官方网站', use: '了解赛道与参赛要求', stage: '第二年 Q3 前', official: true, url: 'https://cy.ncss.cn/', checked: '2026-12-05' },
       { name: '国家级大学生创新创业训练计划政策', type: '政策文件', use: '了解大创申报要求', stage: '第一年 Q1', official: true, url: 'https://www.moe.gov.cn/srcsite/A08/s5672/201907/t20190724_392132.html', checked: '2026-12-05' }
     ]
@@ -356,4 +357,59 @@ EHW.pageTips = {
     tips: ['外部链接在新窗口打开。', '赛事规则以官方发布为准，网站内容仅作导航。'],
     next: '查新时先看官方赛事和文献数据库两类。'
   }
+};
+
+/* ---------- 快速评估（首访 3 问，P0） ---------- */
+EHW.quickSteps = [
+  {
+    id: 'q1', title: '你写过什么程序？', hint: '还没写过也完全没关系，路线会从零开始。',
+    key: 'cLevel', defaultMap: 'A',
+    options: [
+      { id: 'none', name: '还没写过代码', map: 'A' },
+      { id: 'basic', name: '写过一点：变量、输入输出', map: 'A' },
+      { id: 'loop', name: '能用循环和数组写小程序', map: 'B' },
+      { id: 'full', name: '能独立写完整小程序', map: 'D' }
+    ]
+  },
+  {
+    id: 'q2', title: '手头有开发板吗？', hint: '不知道型号就选「有但不确定」，先按通用入门准备。',
+    key: 'labResources', defaultMap: ['unknown'],
+    options: [
+      { id: 'stm32', name: '有 STM32 开发板', map: ['stm32'] },
+      { id: 'esp32', name: '有 ESP32 开发板', map: ['esp32'] },
+      { id: 'unknown', name: '有，但不确定型号', map: ['unknown'] },
+      { id: 'no', name: '暂时没有', map: ['unknown'] }
+    ]
+  },
+  {
+    id: 'q3', title: '这周大概有多少时间？', hint: '只影响任务量，不影响学习顺序。',
+    key: 'weeklyHours', defaultMap: 8,
+    options: [
+      { id: 6, name: '每周 6 小时左右', map: 6 },
+      { id: 8, name: '每周 7—9 小时', map: 8 },
+      { id: 10, name: '每周 10 小时及以上', map: 10 }
+    ]
+  }
+];
+
+/* ---------- 首项任务（无硬件热身练习，P0） ---------- */
+EHW.firstTask = {
+  id: 'WARM-01',
+  title: '从 5 条温度记录里找出异常',
+  minutes: 15,
+  data: [23.4, 24.1, 25.8, 25.2, 22.7],
+  threshold: 25.0,
+  intro: '一台设备每分钟报告一次温度。下面是 5 条记录：找出最高值，并标出所有超过阈值的记录。',
+  steps: [
+    '找出最高值，说出它是第几条、多少度。',
+    '标出所有超过 25.0℃ 的记录（不止一条）。',
+    '想一想：如果每秒来一条新记录，靠人眼还盯得住吗？——这就是设备需要程序的原因。',
+    '（选做）学过循环的话，用 C 语言写几行程序重做一遍，输出结果要和手算一致。'
+  ],
+  acceptance: [
+    '能说出最高值是第几条、多少度',
+    '能标出全部超标记录（不止一条）',
+    '（选做）C 程序能编译运行，结果与手算一致'
+  ],
+  link: '这个练习就是项目 A「设备异常提示」的最简版本：找最大值 + 阈值判断。拿到开发板后，下一关是读取并保存一组真实传感器数据。'
 };

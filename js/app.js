@@ -29,7 +29,7 @@ window.EHW = window.EHW || {};
   var STATUS = {
     not_started: '未开始', in_progress: '进行中', done: '已完成', blocked: '遇到问题'
   };
-  var VERSION = 'v1.1';
+  var VERSION = 'v1.2';
   var DIFF = { beginner: '入门', intermediate: '进阶', advanced: '挑战' };
   var TASK_TYPE = { core: '核心', extend: '拓展', plus: '加练' };
 
@@ -91,7 +91,9 @@ window.EHW = window.EHW || {};
     ui.openWeeks = ui.openWeeks || {};
     ui.openTasks = ui.openTasks || {};
     ui.wizStep = ui.wizStep || 0;
-    ui.assessMode = ui.assessMode || (state.assessed ? 'result' : 'wizard');
+    ui.quickStep = ui.quickStep || 0;
+    ui.quickDraft = ui.quickDraft || {};
+    ui.assessMode = ui.assessMode || (state.assessed ? 'result' : 'quick');
     ui.compTab = ui.compTab || 'dachuang';
     ui.glossaryQuery = ui.glossaryQuery || '';
     ui.glossaryCat = ui.glossaryCat || 'all';
@@ -431,6 +433,15 @@ window.EHW = window.EHW || {};
       block('完成标准', esc(wk.acceptance)) +
       block('下一步', esc(wk.next)) +
       '</div>';
+    if (wk.termToday) {
+      teach += block('第一次遇到的新词 · 今天的完成线', wk.termToday.map(function (t) {
+        var head = t.id
+          ? '<button class="term" data-action="term" data-term="' + t.id + '">' + esc(t.term) + '</button>'
+          : '<strong>' + esc(t.term) + '</strong>';
+        return '<div class="small mb-8">「' + head + '」' + esc(t.explain) +
+          '——今天做到 <strong>' + esc(t.done) + '</strong> 就算完成。</div>';
+      }).join(''));
+    }
 
     var tasks = (w.state === 'skipped'
       ? '<div class="note mt-12"><span class="note-ico">ℹ️</span><div>本周已按你的基础跳过。' + esc(w.note) +
@@ -462,7 +473,9 @@ window.EHW = window.EHW || {};
 
   PAGES.dashboard = function () {
     var p = state.profile;
-    var focus = L.weeklyFocus(route, state.taskStates, route.pending);
+    var focus = state.assessed
+      ? L.weeklyFocus(route, state.taskStates, route.pending)
+      : [{ type: 'quick' }];
     var up = L.upcomingWeeks(route, state.taskStates, 1);
     var nextAccept = up.length ? up[0].week.acceptance : '进入项目阶段：确定一个项目候选并完成需求说明';
     var recs = route.recommendations.slice(0, 3);
@@ -480,15 +493,44 @@ window.EHW = window.EHW || {};
         (state.assessed
           ? '<button class="btn btn-primary btn-lg" data-action="nav" data-page="learning">继续本周学习</button>' +
             '<button class="btn btn-secondary btn-lg" data-action="nav" data-page="projects">查看项目推荐</button>'
-          : '<button class="btn btn-primary btn-lg" data-action="start-assess">生成我的学习与项目路线</button>' +
-            '<button class="btn btn-secondary btn-lg" data-action="nav" data-page="learning">先看看学习路线</button>') +
+          : '<button class="btn btn-primary btn-lg" data-action="go-first-task">先做一个 15 分钟练习</button>' +
+            '<button class="btn btn-secondary btn-lg" data-action="quick-start">1 分钟快速评估</button>' +
+            '<button class="btn btn-secondary btn-lg" data-action="start-assess">完整评估（7 步）</button>') +
       '</div>' +
       '<div class="hero-meta">' +
-        '<span>基础：<b>' + esc(route.levelText) + '</b></span>' +
-        '<span>每周投入：<b>' + p.weeklyHours + ' 小时</b></span>' +
-        '<span>平台分支：<b>' + esc(EHW.branches[route.branch.id].short) + '</b></span>' +
-        '<span>路线完成度：<b>' + progress.percent + '%</b></span>' +
+        (state.assessed
+          ? '<span>基础：<b>' + esc(route.levelText) + '</b></span>' +
+            '<span>每周投入：<b>' + p.weeklyHours + ' 小时</b></span>' +
+            '<span>平台分支：<b>' + esc(EHW.branches[route.branch.id].short) + '</b></span>' +
+            '<span>路线完成度：<b>' + progress.percent + '%</b></span>'
+          : '<span>下面是<b>示例路线</b>（按默认新生画像生成），不是你的情况——做完评估就换成你的。</span>') +
       '</div></section>';
+
+    var warmDone = taskState('WARM-01').status === 'done';
+    if (!warmDone) {
+      var ft = EHW.firstTask;
+      var warmChecks = taskState('WARM-01').checks || [];
+      html += '<section class="section mt-16" id="firstTask"><div class="card" style="border-color:var(--brand-500);box-shadow:0 0 0 3px var(--brand-50)">' +
+        '<div class="card-head"><h2>第一项任务：' + esc(ft.title) + '</h2>' +
+        '<span class="badge badge-brand">约 ' + ft.minutes + ' 分钟</span>' +
+        '<span class="badge">有电脑就能做，不需要开发板</span></div>' +
+        '<p>' + esc(ft.intro) + '</p>' +
+        '<div class="row mt-12">' + ft.data.map(function (v, i) {
+          return '<span class="badge" style="font-size:15px;padding:6px 12px">第 ' + (i + 1) + ' 条：' + v + ' ℃</span>';
+        }).join('') + '<span class="badge badge-warn" style="font-size:15px;padding:6px 12px">阈值 25.0 ℃</span></div>' +
+        '<h4 class="mt-16 mb-8" style="font-size:14.5px">怎么做</h4>' +
+        '<ol class="small">' + ft.steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol>' +
+        '<h4 class="mt-16 mb-8" style="font-size:14.5px">做到什么算完成</h4>' +
+        '<div class="accept-list">' + ft.acceptance.map(function (a, i) {
+          var on = !!warmChecks[i];
+          return '<label class="accept-item' + (on ? ' done' : '') + '"><input type="checkbox" data-action="toggle-accept" data-id="WARM-01" data-index="' + i + '"' + (on ? ' checked' : '') + '><span>' + esc(a) + '</span></label>';
+        }).join('') + '</div>' +
+        '<div class="btn-row mt-16"><button class="btn btn-primary" data-action="toggle-task" data-id="WARM-01">标记完成</button>' +
+        '<button class="btn btn-secondary" data-action="quick-start">1 分钟快速评估</button>' +
+        '<button class="btn btn-ghost" data-action="go-week" data-week="W06">拿到板子后的下一关：读真实传感器</button></div>' +
+        '<div class="note note-info mt-12"><span class="note-ico">🔗</span><div>' + esc(ft.link) + '</div></div>' +
+        '</div></section>';
+    }
 
     html += '<section class="section mt-24"><div class="grid grid-4">' +
       stat('学习进度', progress.percent + '%', progress.done + ' / ' + progress.total + ' 项任务') +
@@ -498,9 +540,21 @@ window.EHW = window.EHW || {};
       '</div></section>';
 
     html += '<section class="section"><h2>本周三项重点</h2>' +
-      '<p class="section-sub">最多做三件，做完再考虑更多。</p>' +
+      '<p class="section-sub">' + (state.assessed ? '最多做三件，做完再考虑更多。' : '还没生成你的路线，先做上面那件 15 分钟的练习。') + '</p>' +
       '<div class="focus-list">' +
       (focus.length ? focus.map(function (f, i) {
+        if (f.type === 'quick') {
+          return '<div class="focus-item"><span class="focus-num">' + (i + 1) + '</span><div class="focus-body">' +
+            '<div class="focus-title">1 分钟快速评估</div>' +
+            '<div class="focus-meta">只问三件事：写过什么程序、有没有开发板、每周多少时间</div></div>' +
+            '<button class="btn btn-secondary btn-sm" data-action="quick-start">去评估</button></div>';
+        }
+        if (f.type === 'warm') {
+          return '<div class="focus-item"><span class="focus-num">' + (i + 1) + '</span><div class="focus-body">' +
+            '<div class="focus-title">第一项任务：' + esc(EHW.firstTask.title) + '</div>' +
+            '<div class="focus-meta">约 15 分钟 · 有电脑就能做 · 不需要开发板</div></div>' +
+            '<button class="btn btn-secondary btn-sm" data-action="go-first-task">查看任务</button></div>';
+        }
         if (f.type === 'pending') {
           return '<div class="focus-item"><span class="focus-num">' + (i + 1) + '</span><div class="focus-body">' +
             '<div class="focus-title">确认：' + esc(f.text) + '</div>' +
@@ -517,7 +571,7 @@ window.EHW = window.EHW || {};
       '</div></section>';
 
     html += '<section class="section"><div class="card-head"><h2>当前项目候选</h2>' +
-      '<span class="sub">按你的条件和兴趣排序，只显示前 3 个</span>' +
+      '<span class="sub">' + (state.assessed ? '按你的条件和兴趣排序，只显示前 3 个' : '示例：按默认新生画像排序，做完评估后换成你的推荐') + '</span>' +
       '<span class="spacer"></span><button class="btn btn-ghost btn-sm" data-action="nav" data-page="projects">查看全部</button></div>' +
       '<div class="grid grid-2">' + recs.map(function (r) { return projectCard(r.project, r, { showReasons: false }); }).join('') + '</div></section>';
 
@@ -550,8 +604,41 @@ window.EHW = window.EHW || {};
   /* ============ 页面：我的起点（评估向导 + 结果） ============ */
   PAGES.assessment = function () {
     if (state.ui.assessMode === 'wizard') return renderWizard();
+    if (state.ui.assessMode === 'quick') return renderQuick();
     return renderResult();
   };
+
+  function renderQuick() {
+    var steps = EHW.quickSteps;
+    var idx = Math.min(state.ui.quickStep || 0, steps.length - 1);
+    var s = steps[idx];
+    var d = state.ui.quickDraft || {};
+    var stepsBar = '<div class="wizard-steps">' + steps.map(function (st, i) {
+      return '<button class="wiz-step' + (i === idx ? ' is-active' : i < idx ? ' is-done' : '') + '" data-action="quick-goto" data-index="' + i + '">' +
+        (i + 1) + '. ' + esc(st.title) + '</button>';
+    }).join('') + '</div>';
+
+    var body = '<div class="opt-list">' + s.options.map(function (o) {
+      var on = String(d[s.id]) === String(o.id);
+      return '<label class="check' + (on ? ' is-on' : '') + '">' +
+        '<input type="radio" name="quick-' + s.id + '" data-action="quick-pick" data-step="' + s.id + '" data-value="' + esc(o.id) + '"' + (on ? ' checked' : '') + '>' +
+        '<span class="check-main">' + esc(o.name) + '</span></label>';
+    }).join('') + '</div>';
+
+    var nav = '<div class="btn-row mt-24">' +
+      (idx > 0 ? '<button class="btn btn-secondary" data-action="quick-prev">上一步</button>' : '') +
+      (idx < steps.length - 1
+        ? '<button class="btn btn-primary" data-action="quick-next">下一步</button>'
+        : '<button class="btn btn-primary" data-action="quick-finish">生成我的快速路线</button>') +
+      '<button class="btn btn-ghost" data-action="quick-to-full">改做完整评估（7 步）</button>' +
+      '<button class="btn btn-ghost" data-action="nav" data-page="dashboard">返回首页</button>' +
+      '</div>';
+
+    return '<div class="wizard">' + stepsBar +
+      '<div class="card"><div class="wiz-q">' + esc(s.title) + '</div>' +
+      '<div class="wiz-hint">' + esc(s.hint || '') + '</div>' + body + nav + '</div>' +
+      '<p class="small muted mt-12">快速评估只问 3 个问题，用来生成第一版路线；以后随时可以在「我的起点」做完整评估细化。重新评估不会清空已完成的记录。</p></div>';
+  }
 
   function renderWizard() {
     var steps = EHW.assessmentSteps;
@@ -623,6 +710,10 @@ window.EHW = window.EHW || {};
         '<div class="row mb-12"><span class="badge badge-brand">基础等级：' + esc(route.levelText) + '</span>' +
         '<span class="badge">当前阶段：' + esc(progress.phase.name) + '</span>' +
         '<span class="badge">每周 ' + p.weeklyHours + ' 小时 · ' + esc(alloc.label) + '</span></div>' +
+        (state.quickAssessed
+          ? '<div class="note note-info mb-12"><span class="note-ico">⚡</span><div><strong>这是快速版路线。</strong>按你的 3 个回答生成，实验室条件、兴趣方向和目标还没有问。' +
+            '<button class="btn btn-secondary btn-sm mt-8" data-action="quick-to-full">细化路线（完整评估，约 2 分钟）</button></div></div>'
+          : '') +
         '<div class="note note-info"><span class="note-ico">🧭</span><div><strong>推荐原因：</strong>' + esc(route.reasonText) + '</div></div>' +
         '<div class="grid grid-2 mt-16">' +
           '<div><h4 class="mb-8" style="font-size:14.5px">本阶段学习重点</h4><ul class="small">' +
@@ -929,6 +1020,14 @@ window.EHW = window.EHW || {};
   }
 
   /* ============ 页面：竞赛中心 ============ */
+  function pathCard(name, start, now, notice, tab) {
+    return '<div class="card"><div class="card-head"><h3>' + esc(name) + '</h3></div>' +
+      '<p class="small"><b>起步：</b>' + start + '</p>' +
+      '<p class="small mt-8"><b>新生现在能做：</b>' + now + '</p>' +
+      '<p class="small mt-8"><b>查通知：</b>' + notice + '</p>' +
+      '<button class="btn btn-secondary btn-sm mt-12" data-action="comp-tab" data-tab="' + tab + '">查看' + esc(name) + '准备</button></div>';
+  }
+
   PAGES.competitions = function () {
     var tab = state.ui.compTab;
     var tabs = [
@@ -938,7 +1037,26 @@ window.EHW = window.EHW || {};
       { id: 'maturity', name: '准备成熟度' },
       { id: 'roadmap', name: '两年路线' }
     ];
-    var html = '<div class="filter-group mb-16"><span class="fg-label">切换内容</span>' +
+    var html = '<section class="section"><h2>三条路径怎么选</h2>' +
+      '<p class="section-sub">可以从同一个项目出发，但起步动作完全不同；申报材料不要强行合并。</p>' +
+      '<div class="grid grid-3">' +
+      pathCard('大创',
+        '从一个<strong>可验证的问题</strong>和一份实验计划起步。',
+        '把项目 A / B 的研究问题写成一句话，设计一个对照小实验。',
+        '学校教务处 / 创新创业学院通知。',
+        'dachuang') +
+      pathCard('电赛',
+        '从<strong>电路、测量和限时调试</strong>练起。',
+        '万用表测量 + 12 周路线里的 ADC / PWM 练手，做一次限时题。',
+        '当届通知看组委会官网（nuedc.xjtu.edu.cn）与所在赛区；报名由学校统一办理。',
+        'diansai') +
+      pathCard('创新大赛',
+        '从<strong>用户问题、原型和试用证据</strong>起步。',
+        '找 3 位潜在用户聊需求，记录原话和他们在意的点。',
+        '赛道与要求看 cy.ncss.cn。',
+        'chuangxin') +
+      '</div></section>';
+    html += '<div class="filter-group mb-16"><span class="fg-label">切换内容</span>' +
       tabs.map(function (t) {
         return '<button class="chip" data-action="comp-tab" data-tab="' + t.id + '" aria-pressed="' + (tab === t.id) + '">' + esc(t.name) + '</button>';
       }).join('') + '</div>';
@@ -1401,6 +1519,7 @@ window.EHW = window.EHW || {};
             '<span class="badge badge-brand">' + esc(it.stage) + '</span></div>' +
             '<div class="strong">' + esc(it.name) + '</div>' +
             '<p class="small mt-8">' + esc(it.use) + '</p>' +
+            (it.note ? '<div class="note note-info mt-8" style="padding:8px 12px"><span class="note-ico">📌</span><div class="tiny">' + esc(it.note) + '</div></div>' : '') +
             '<div class="row mt-12"><span class="tiny muted">最近核对：' + esc(it.checked) + '</span>' +
             (it.url ? '<a class="btn btn-secondary btn-sm" style="margin-left:auto" href="' + esc(it.url) + '" target="_blank" rel="noopener noreferrer">打开链接 ↗</a>'
               : '<span class="tiny muted" style="margin-left:auto">无固定链接，按实验室实际工具选择</span>') +
@@ -1555,6 +1674,48 @@ window.EHW = window.EHW || {};
       S.save();
       render();
     },
+    'go-first-task': function () {
+      closeTerm();
+      var el = document.getElementById('firstTask');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    },
+    'quick-start': function () {
+      state.ui.assessMode = 'quick';
+      state.ui.quickStep = 0;
+      state.ui.page = 'assessment';
+      S.save();
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    'quick-prev': function () { state.ui.quickStep = Math.max(0, state.ui.quickStep - 1); S.save(); render(); },
+    'quick-next': function () { state.ui.quickStep = Math.min(EHW.quickSteps.length - 1, state.ui.quickStep + 1); S.save(); render(); },
+    'quick-goto': function (el) { state.ui.quickStep = Number(el.dataset.index); S.save(); render(); },
+    'quick-finish': function () {
+      var d = state.ui.quickDraft || {};
+      var p = JSON.parse(JSON.stringify(EHW.defaultProfile));
+      EHW.quickSteps.forEach(function (s) {
+        var opt = s.options.filter(function (o) { return String(o.id) === String(d[s.id]); })[0];
+        p[s.key] = opt ? opt.map : s.defaultMap;
+      });
+      state.profile = p;
+      state.assessed = true;
+      state.quickAssessed = true;
+      state.branchOverride = null;
+      state.ui.assessMode = 'result';
+      state.ui.quickDraft = {};
+      S.save();
+      render();
+      toast('快速路线已生成。已完成的任务记录保持不变。');
+    },
+    'quick-to-full': function () {
+      state.ui.draft = JSON.parse(JSON.stringify(state.profile));
+      state.ui.wizStep = 0;
+      state.ui.assessMode = 'wizard';
+      state.ui.page = 'assessment';
+      S.save();
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
     'cancel-assess': function () {
       state.ui.assessMode = 'result';
       state.ui.draft = null;
@@ -1578,6 +1739,7 @@ window.EHW = window.EHW || {};
       if (!wizValid()) return;
       state.profile = JSON.parse(JSON.stringify(state.ui.draft));
       state.assessed = true;
+      state.quickAssessed = false;
       state.ui.assessMode = 'result';
       state.ui.draft = null;
       state.branchOverride = null;
@@ -1937,6 +2099,10 @@ window.EHW = window.EHW || {};
       S.save(); render();
     } else if (action === 'wiz-primary') {
       state.ui.draft.primaryInterest = el.dataset.value;
+      S.save(); render();
+    } else if (action === 'quick-pick') {
+      state.ui.quickDraft = state.ui.quickDraft || {};
+      state.ui.quickDraft[el.dataset.step] = el.dataset.value;
       S.save(); render();
     } else if (action === 'lab-status') {
       var f = el.dataset.field;

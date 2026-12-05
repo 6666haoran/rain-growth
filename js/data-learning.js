@@ -163,6 +163,11 @@ EHW.weeks = [
     level: '会建工程、编译、下载，能用 GPIO 控制 LED 和读取按键。',
     concepts: ['MCU 与开发板', '开发环境', '编译与下载', 'GPIO', '引脚与电平'],
     diagram: ['写代码', '编译', '下载到板子', 'GPIO 输出', 'LED 亮'],
+    termToday: [
+      { term: 'MCU', id: 'mcu', explain: '一块能控制硬件的小电脑', done: '把程序下载进板子，让 LED 闪起来' },
+      { term: '开发板', id: 'board', explain: '把 MCU 和常用电路做在一起的学习套件', done: '认出板上哪个是主控芯片、哪个是 LED' },
+      { term: 'GPIO', id: 'gpio', explain: '能输出 / 读取高低电平的引脚', done: '用它点亮一个 LED，并说出用的是哪个引脚' }
+    ],
     practice: [
       '安装开发环境并跑通官方示例。',
       '把 LED 改成每 500ms 闪烁一次。',
@@ -188,6 +193,11 @@ EHW.weeks = [
     level: '会用定时器做周期任务，会用串口收发字符串。',
     concepts: ['定时器', '中断', 'UART', '波特率', '回显'],
     diagram: ['定时器到点', '触发任务', '串口发送', '电脑接收'],
+    termToday: [
+      { term: '串口', id: 'uart', explain: '让开发板把数据发给电脑的一条通道', done: '电脑上看到一行来自板子的读数' },
+      { term: '定时器', id: 'timer', explain: '板子里会自己响的闹钟', done: 'LED 每 500ms 自动翻转，不用死等延时' },
+      { term: '中断', id: 'interrupt', explain: '重要事件发生时先处理、再回来接着做', done: '知道按键可以不阻塞主循环（本周拓展任务）' }
+    ],
     practice: [
       '让 LED 每 500ms 翻转一次，用定时器而不是死等。',
       '实现串口回显：电脑发什么，板子原样发回。',
@@ -213,6 +223,11 @@ EHW.weeks = [
     level: '能读一个模拟通道并换算成电压，能用 PWM 调亮度。',
     concepts: ['ADC', '分辨率与参考电压', 'PWM', '占空比', '采样率'],
     diagram: ['传感器电压', 'ADC 采样', '数字量', '换算', '串口输出'],
+    termToday: [
+      { term: 'ADC', id: 'adc', explain: '把连续变化的电压翻译成数字', done: '旋电位器时，串口数字跟着变' },
+      { term: 'PWM', id: 'pwm', explain: '用极快的开关控制平均输出', done: 'LED 亮度连续可调' },
+      { term: '采样率', id: 'sampling', explain: '每秒读取信号的次数', done: '说出你这次的采样周期是多少' }
+    ],
     practice: [
       '读电位器电压并从串口输出。',
       '把读数换算成实际电压并记录误差。',
@@ -237,6 +252,11 @@ EHW.weeks = [
     level: '能按数据手册读一个数字传感器，并处理读不到的情况。',
     concepts: ['I²C', 'SPI', '设备地址', '数据手册', '传感器'],
     diagram: ['MCU', 'I²C 总线', '传感器', '原始数据'],
+    termToday: [
+      { term: 'I²C', id: 'i2c', explain: '两根线就能连多个设备的通信方式', done: '扫描出你的传感器的设备地址' },
+      { term: '数据手册', explain: '器件的官方说明书', done: '从手册里查到一个关键参数（如量程或地址）' },
+      { term: '传感器', id: 'sensor', explain: '把温度、光线等物理量变成可读取信号', done: '读出它的第一批原始数据' }
+    ],
     practice: [
       '用 I²C 扫描总线上有哪些设备地址。',
       '读一个温湿度或光照传感器并从串口输出。',

@@ -10,6 +10,7 @@ window.EHW = window.EHW || {};
       version: 1,
       profile: JSON.parse(JSON.stringify(EHW.defaultProfile)),
       assessed: false,
+      quickAssessed: false,
       branchOverride: null,
       taskStates: {},
       weekAccept: {},
@@ -95,6 +96,7 @@ window.EHW = window.EHW || {};
       var s = store.get();
       s.profile = JSON.parse(JSON.stringify(EHW.defaultProfile));
       s.branchOverride = null;
+      s.quickAssessed = false;
       s.ui.hoursView = null;
       s.ui.branchView = null;
       store.save();
