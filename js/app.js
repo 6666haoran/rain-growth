@@ -29,7 +29,7 @@ window.EHW = window.EHW || {};
   var STATUS = {
     not_started: '未开始', in_progress: '进行中', done: '已完成', blocked: '遇到问题'
   };
-  var VERSION = 'v1.2';
+  var VERSION = 'v1.3';
   var DIFF = { beginner: '入门', intermediate: '进阶', advanced: '挑战' };
   var TASK_TYPE = { core: '核心', extend: '拓展', plus: '加练' };
 
@@ -70,6 +70,7 @@ window.EHW = window.EHW || {};
   var PAGE_META = {};
   NAV.forEach(function (g) { g.items.forEach(function (i) { PAGE_META[i.id] = i; }); });
   PAGE_META.projectDetail = { id: 'projectDetail', name: '项目详情', icon: 'box', q: '这个项目具体怎么做？' };
+  PAGE_META.lesson = { id: 'lesson', name: 'STM32 跟做课', icon: 'route', q: '照着做，做到什么样算成？' };
 
   var SIDE_TERMS = {
     dashboard: ['mcu', 'gpio', 'adc', 'sensor'],
@@ -79,6 +80,7 @@ window.EHW = window.EHW || {};
     competitions: ['baseline', 'confusion', 'macro-f1', 'overfit'],
     lab: ['board', 'sensor', 'bom'],
     progress: ['dataset', 'baseline'],
+    lesson: [],
     glossary: [],
     resources: []
   };
@@ -93,6 +95,8 @@ window.EHW = window.EHW || {};
     ui.wizStep = ui.wizStep || 0;
     ui.quickStep = ui.quickStep || 0;
     ui.quickDraft = ui.quickDraft || {};
+    ui.toolchain = ui.toolchain || 'spl';
+    ui.lessonId = ui.lessonId || 'W04';
     ui.assessMode = ui.assessMode || (state.assessed ? 'result' : 'quick');
     ui.compTab = ui.compTab || 'dachuang';
     ui.glossaryQuery = ui.glossaryQuery || '';
@@ -215,6 +219,10 @@ window.EHW = window.EHW || {};
     var termIds = page === 'projectDetail'
       ? (EHW.projectById(state.ui.detailId) || {}).terms || []
       : (SIDE_TERMS[page] || []);
+    if (page === 'lesson') {
+      var lweek = EHW.weekById(state.ui.lessonId);
+      termIds = ((lweek && lweek.termToday) || []).map(function (t) { return t.id; }).filter(Boolean);
+    }
     if (termIds.length) {
       html += '<div class="side-card"><h3>本页术语</h3><div>' + termIds.map(function (id) {
         var t = EHW.termById(id);
@@ -235,7 +243,7 @@ window.EHW = window.EHW || {};
   var SKIP_SELECTOR = 'button,a,label,summary,code,textarea,input,select,option,.term,.badge,.chip,' +
     '.nav-item,.wiz-step,.no-term,.status-seg,.seg,.pc-metric,.pc-title,.pc-short,.hero-meta,.stat,' +
     '.week-head,.gc-term,.side-card,.task-title,.focus-title,.card-head,.opt-list,.filter-group,' +
-    '.route-map,.brand,.topbar,.mobile-nav,.ladder-lv,.module-level,.timer-display,.tl-card h4';
+    '.route-map,.brand,.topbar,.mobile-nav,.ladder-lv,.module-level,.timer-display,.tl-card h4,pre,.codebox';
   var TERM_VARIANTS = [];
   EHW.glossary.forEach(function (t) {
     [t.term].concat(t.alias || []).forEach(function (v) { TERM_VARIANTS.push({ v: v, id: t.id }); });
@@ -263,6 +271,21 @@ window.EHW = window.EHW || {};
         for (var i = 0; i < TERM_VARIANTS.length; i++) {
           var t = TERM_VARIANTS[i];
           if ((counts[t.id] || 0) >= maxPerTerm) continue;
+          // 纯 ASCII 的短术语（如 F1、SPI）只在两侧不是字母数字时才匹配，避免切碎型号
+          if (/^[A-Za-z0-9²]+$/.test(t.v)) {
+            var probe = text.indexOf(t.v, pos);
+            while (probe > -1) {
+              var before = probe > 0 ? text[probe - 1] : '';
+              var after = text[probe + t.v.length] || '';
+              if (!/[A-Za-z0-9]/.test(before) && !/[A-Za-z0-9]/.test(after)) break;
+              probe = text.indexOf(t.v, probe + 1);
+            }
+            if (probe === -1) continue;
+            if (!best || probe < best.idx || (probe === best.idx && t.v.length > best.v.length)) {
+              best = { idx: probe, v: t.v, id: t.id };
+            }
+            continue;
+          }
           var idx = text.indexOf(t.v, pos);
           if (idx === -1) continue;
           if (!best || idx < best.idx || (idx === best.idx && t.v.length > best.v.length)) {
@@ -758,6 +781,150 @@ window.EHW = window.EHW || {};
     return html;
   }
 
+  /* ============ STM32 专项：从第一课做到第一个作品 ============ */
+  function hasBoard() {
+    var r = L.resources(state.profile);
+    return r.has('mcu') && !r.unconfirmed;
+  }
+
+  function lessonProgress(weekId) {
+    var w = weekOf(weekId);
+    if (!w) return { done: 0, total: 0 };
+    var done = w.tasks.filter(function (t) { return taskState(t.id).status === 'done'; }).length;
+    return { done: done, total: w.tasks.length };
+  }
+
+  function renderStm32Entry() {
+    var board = hasBoard();
+    var firstUnfinished = EHW.courseMap.find(function (c) {
+      var p = lessonProgress(c.week);
+      return p.total > 0 && p.done < p.total;
+    });
+    var visited = state.assessed || progress.done > 0 || taskState('WARM-01').status === 'done';
+    var ctaLabel = firstUnfinished
+      ? (visited ? '继续未完成任务：' + firstUnfinished.week + ' ' + firstUnfinished.title : '开始第一课：' + firstUnfinished.week + ' ' + firstUnfinished.title)
+      : '五周跟做课已全部完成';
+
+    var cards = EHW.courseMap.map(function (c) {
+      var p = lessonProgress(c.week);
+      var done = p.total > 0 && p.done === p.total;
+      return '<div class="path-card' + (done ? ' is-done' : '') + '">' +
+        '<div class="row"><span class="week-no">' + c.week + '</span>' +
+        (c.lesson ? '<span class="badge badge-ok">跟做课</span>' : '<span class="badge">批次 2 待上线</span>') +
+        (done ? '<span class="badge badge-solid-ok">已完成</span>' : '') + '</div>' +
+        '<div class="path-title">' + esc(c.title) + '</div>' +
+        '<div class="path-progress">' + progressBar(p.done, p.total, done ? 'ok' : '') + '</div>' +
+        '<div class="tiny muted">完成 ' + p.done + ' / ' + p.total + ' 项</div>' +
+        (c.lesson
+          ? '<button class="btn btn-secondary btn-sm mt-8" data-action="open-lesson" data-lesson="' + c.week + '">进入跟做课</button>'
+          : '<button class="btn btn-ghost btn-sm mt-8" data-action="go-week" data-week="' + c.week + '">先看周计划</button>') +
+        '</div>';
+    }).join('');
+
+    return '<div class="stm32-entry">' +
+      '<div class="entry-block"><div class="entry-label">学完能做什么</div>' +
+        '<p class="entry-outcome">' + esc(EHW.courseOutcome) + '</p></div>' +
+      '<div class="entry-block"><div class="entry-label">按手头条件开始</div>' +
+        '<div class="grid grid-2">' +
+          '<div class="cond-card' + (board ? ' is-active' : '') + '"><div class="strong">有开发板</div>' +
+            '<p class="small mt-8">先确认板卡型号和实验室用的例程（标准外设库还是 CubeMX），再打开匹配的跟做课。</p>' +
+            '<button class="btn btn-primary btn-sm mt-8" data-action="open-lesson" data-lesson="W04">确认板卡，开始第一课</button></div>' +
+          '<div class="cond-card' + (!board ? ' is-active' : '') + '"><div class="strong">还没板</div>' +
+            '<p class="small mt-8">先做首页的「5 条温度记录找异常」练习，拿到板后从 W04 接着做。</p>' +
+            '<button class="btn btn-secondary btn-sm mt-8" data-action="go-first-task">先做无硬件练习</button></div>' +
+        '</div></div>' +
+      '<div class="entry-block"><div class="entry-label">本周做什么</div>' +
+        '<div class="row mb-12"><button class="btn btn-primary" data-action="open-lesson" data-lesson="' + (firstUnfinished ? firstUnfinished.week : 'W04') + '">' + esc(ctaLabel) + '</button>' +
+        '<span class="small muted">进度沿用 W04–W08 周计划，勾选后自动计入「我的进度」</span></div>' +
+        '<div class="path-cards">' + cards + '</div>' +
+        '<p class="tiny muted mt-8">专业名词（MCU、GPIO、串口、ADC…）在对应课程里第一次出现时解释，不用提前背。</p>' +
+      '</div></div>';
+  }
+
+  function renderLesson() {
+    var id = state.ui.lessonId;
+    var L1 = EHW.lessons[id];
+    if (!L1) {
+      return '<div class="empty">这一课还没上线。<button class="btn btn-ghost btn-sm" data-action="nav" data-page="learning">返回学习路线</button></div>';
+    }
+    var tc = state.ui.toolchain === 'hal' ? 'hal' : 'spl';
+    var chain = L1.toolchains[tc];
+    var week = weekOf(id);
+    var tasks = week ? week.tasks : [];
+    var lp = lessonProgress(id);
+
+    var html = '<div class="row mb-12">' +
+      '<button class="btn btn-ghost btn-sm" data-action="nav" data-page="learning">← 返回 STM32 入口</button>' +
+      '<span class="week-no">' + id + '</span>' +
+      (lp.total ? '<span class="badge">完成 ' + lp.done + ' / ' + lp.total + ' 项</span>' : '') +
+      '</div>';
+
+    /* 首屏：本课成果 / 器材 / 用时 / 开始按钮 */
+    html += '<section class="lesson-hero">' +
+      '<div class="lh-kicker">STM32 跟做课 · ' + esc(id) + '</div>' +
+      '<h2>' + esc(L1.title) + '</h2>' +
+      '<p class="lh-sub">' + esc(L1.subtitle) + '</p>' +
+      '<div class="lh-grid">' +
+        '<div class="lh-cell"><div class="lh-label">本课成果</div><p>' + esc(L1.outcome) + '</p></div>' +
+        '<div class="lh-cell"><div class="lh-label">所需器材</div><ul>' + L1.gear.map(function (g) { return '<li>' + esc(g) + '</li>'; }).join('') + '</ul></div>' +
+        '<div class="lh-cell lh-cell-narrow"><div class="lh-label">预计用时</div><p class="lh-time">' + esc(L1.minutesText) + '</p>' +
+          '<button class="btn btn-primary mt-12" data-action="scroll-to" data-target="lessonSteps">开始本课</button></div>' +
+      '</div></section>';
+
+    /* 板卡确认 */
+    html += '<section class="section mt-24" id="lessonBoard"><h2>先确认你的板卡</h2>' +
+      '<div class="card"><ul class="small">' + L1.boardCheck.map(function (b) { return '<li>' + esc(b) + '</li>'; }).join('') + '</ul>' +
+      '<div class="note note-info mt-12"><span class="note-ico">🧭</span><div>型号不确定？看板子上的芯片丝印，或问实验室学长。型号只影响建工程时选什么芯片，不影响本课做法。</div></div></div></section>';
+
+    /* 可选跟学视频 */
+    html += '<section class="section"><h2>可选跟学视频</h2>' +
+      '<div class="card"><p class="small muted mb-12">' + esc(L1.video.note) + '</p>' +
+      '<div class="grid grid-2">' + L1.video.items.map(function (v) {
+        return '<div class="teach-block"><div class="tb-label">' + esc(v.what) + '</div>' +
+          '<p class="small">' + esc(v.course) + '</p><p class="tiny muted mt-8">' + esc(v.keyword) + '</p></div>';
+      }).join('') + '</div></div></section>';
+
+    /* 跟做步骤（按工具链） */
+    html += '<section class="section" id="lessonSteps"><h2>跟做步骤</h2>' +
+      '<div class="filter-group mb-12"><span class="fg-label">工具链</span>' +
+      '<button class="chip" data-action="set-toolchain" data-tc="spl" aria-pressed="' + (tc === 'spl') + '">标准外设库（江协科技）</button>' +
+      '<button class="chip" data-action="set-toolchain" data-tc="hal" aria-pressed="' + (tc === 'hal') + '">CubeMX + HAL</button>' +
+      '<span class="small muted">两条路实验目标相同，实验室用哪套就跟哪套</span></div>' +
+      '<div class="card"><p class="small mb-12">' + esc(chain.intro) + '</p>' +
+      '<ol class="step-list">' + chain.steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol></div></section>';
+
+    /* 预期现象 */
+    html += '<section class="section"><h2>预期现象</h2>' +
+      '<div class="card"><p>' + esc(L1.expected.text) + '</p>' +
+      '<pre class="codebox">' + esc(L1.expected.code) + '</pre>' +
+      '<div class="tiny muted mt-8">对照这三点确认做成了：</div>' +
+      '<ul class="small mt-8">' + L1.expected.checks.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul></div></section>';
+
+    /* 常见卡点 */
+    html += '<section class="section"><h2>常见卡点</h2>' +
+      '<p class="section-sub">先按现象归类，再逐条排查——不要一上来就换代码。</p>' +
+      L1.triage.map(function (t, i) {
+        return '<details class="acc"' + (i === 0 ? ' open' : '') + '><summary>' + esc(t.title) + '</summary>' +
+          '<div class="acc-body"><ul class="small">' + t.items.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div></details>';
+      }).join('') + '</section>';
+
+    /* 完成标准（复用周计划任务） */
+    html += '<section class="section" id="lessonAccept"><h2>完成标准</h2>' +
+      '<p class="section-sub">勾选表示已自测通过；这些任务和「学习路线」里是同一批，进度自动同步。</p>' +
+      '<div class="card">' + tasks.map(function (t) { return renderTask(t, { showWeek: id }); }).join('') +
+      '<div class="note note-ok mt-12"><span class="note-ico">✅</span><div><strong>加一条：</strong>' + esc(L1.extraAcceptance) + '</div></div>' +
+      '<div class="btn-row mt-16"><button class="btn btn-primary" data-action="submit-week-accept" data-week="' + id + '">提交本课阶段验收</button>' +
+      (L1.nextLesson
+        ? '<button class="btn btn-secondary" data-action="open-lesson" data-lesson="' + L1.nextLesson + '">下一课：' + esc(EHW.lessons[L1.nextLesson].title) + '</button>'
+        : '<button class="btn btn-secondary" data-action="nav" data-page="learning">回到周计划</button>') +
+      '</div></div></section>';
+
+    html += '<div class="note note-info"><span class="note-ico">➡️</span><div>' + esc(L1.nextHint) + '</div></div>';
+    return html;
+  }
+
+  PAGES.lesson = renderLesson;
+
   /* ============ 页面：学习路线 ============ */
   PAGES.learning = function () {
     var p = state.profile;
@@ -789,10 +956,12 @@ window.EHW = window.EHW || {};
         return '<button class="chip" data-action="set-branch" data-branch="' + k + '" aria-pressed="' + (route.branch.id === k) + '">' + esc(EHW.branches[k].short) + '</button>';
       }).join('') + '</div>' +
       '<p class="small">' + esc(route.branchReason) + '</p>' +
-      '<div class="table-wrap mt-12"><table><thead><tr><th style="width:70px">顺序</th><th>知识点</th><th>配套实际任务</th></tr></thead><tbody>' +
+      (branch.id === 'stm32' ? renderStm32Entry() : '') +
+      '<details class="acc mt-12"><summary>知识点全表（10 步）<span class="sum-right">按顺序学，每步都配一个实际任务</span></summary>' +
+      '<div class="acc-body"><div class="table-wrap"><table><thead><tr><th style="width:70px">顺序</th><th>知识点</th><th>配套实际任务</th></tr></thead><tbody>' +
       branch.steps.map(function (s, i) {
         return '<tr><td class="mono">' + (i + 1) + '</td><td>' + esc(s.name) + '</td><td>' + esc(s.task) + '</td></tr>';
-      }).join('') + '</tbody></table></div>' +
+      }).join('') + '</tbody></table></div></div></details>' +
       '<div class="note note-warn mt-12"><span class="note-ico">⚠️</span><div>' + esc(branch.note) + '</div></div>' +
       '</div></section>';
 
@@ -1762,6 +1931,22 @@ window.EHW = window.EHW || {};
       S.save();
       render();
       toast('已切换到' + EHW.branches[el.dataset.branch].name + '。');
+    },
+    'open-lesson': function (el) {
+      state.ui.lessonId = el.dataset.lesson;
+      state.ui.page = 'lesson';
+      S.save();
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    'set-toolchain': function (el) {
+      state.ui.toolchain = el.dataset.tc;
+      S.save();
+      render();
+    },
+    'scroll-to': function (el) {
+      var t = document.getElementById(el.dataset.target);
+      if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
     },
     'auto-branch': function () {
       state.branchOverride = null;

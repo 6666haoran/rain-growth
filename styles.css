@@ -670,3 +670,44 @@ details.acc > .acc-body > *:first-child { margin-top: 14px; }
   .content { grid-template-columns: 1fr; padding: 0; }
   body { background: #fff; }
 }
+
+/* ---------------- STM32 专项入口与跟做课 ---------------- */
+.stm32-entry { display: grid; gap: 14px; margin-top: 16px; }
+.entry-block { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; background: var(--surface-2); }
+.entry-label { font-size: 12.5px; font-weight: 700; color: var(--brand-700); letter-spacing: .03em; margin-bottom: 8px; }
+.entry-outcome { font-size: 16px; font-weight: 600; color: var(--ink); line-height: 1.5; }
+.cond-card { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 12px 14px; background: var(--surface); }
+.cond-card.is-active { border-color: var(--brand-500); box-shadow: 0 0 0 3px var(--brand-50); }
+.path-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); gap: 10px; }
+.path-card { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 12px; background: var(--surface); display: flex; flex-direction: column; gap: 6px; }
+.path-card.is-done { background: var(--ok-50); border-color: var(--ok-100); }
+.path-title { font-size: 14.5px; font-weight: 600; line-height: 1.4; }
+.path-progress .progress { height: 6px; }
+
+.lesson-hero { background: linear-gradient(135deg, var(--brand-900), var(--brand-700) 60%, #2b58c8); color: #fff; border-radius: var(--radius-lg); padding: 26px 28px; box-shadow: var(--shadow); }
+.lesson-hero h2 { color: #fff; font-size: 24px; margin-top: 6px; }
+.lh-kicker { font-size: 12.5px; letter-spacing: .06em; color: rgba(255, 255, 255, .72); }
+.lh-sub { color: rgba(255, 255, 255, .82); font-size: 14.5px; margin-top: 6px; }
+.lh-grid { display: grid; grid-template-columns: 1.35fr 1fr .8fr; gap: 14px; margin-top: 20px; }
+.lh-cell { background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .2); border-radius: var(--radius); padding: 14px 16px; }
+.lh-label { font-size: 12px; font-weight: 700; letter-spacing: .04em; color: rgba(255, 255, 255, .7); margin-bottom: 6px; }
+.lh-cell p, .lh-cell li { font-size: 14px; color: rgba(255, 255, 255, .92); }
+.lh-cell ul { padding-left: 1.1em; }
+.lh-time { font-size: 15px !important; font-weight: 600; }
+.lesson-hero .btn-primary { background: #fff; color: var(--brand-700); }
+.lesson-hero .btn-primary:hover { background: #eef3ff; }
+/* 深色卡片里的术语链接改成浅色，保证对比度 */
+.lesson-hero .term, .hero .term { color: #fff; border-bottom-color: rgba(255, 255, 255, .6); }
+.lesson-hero .term:hover, .hero .term:hover { background: rgba(255, 255, 255, .16); }
+
+.step-list { display: grid; gap: 10px; counter-reset: step; list-style: none; padding-left: 0; }
+.step-list li { position: relative; padding: 10px 12px 10px 42px; border: 1px solid var(--line-2); border-radius: var(--radius-sm); background: var(--surface-2); font-size: 14.5px; color: var(--ink-2); counter-increment: step; }
+.step-list li::before { content: counter(step); position: absolute; left: 12px; top: 10px; width: 20px; height: 20px; border-radius: 6px; background: var(--brand-50); border: 1px solid var(--brand-100); color: var(--brand-700); font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+.codebox { background: #0f1729; color: #d7e3ff; border-radius: var(--radius-sm); padding: 14px 16px; font-family: var(--mono); font-size: 13px; line-height: 1.7; overflow-x: auto; white-space: pre; margin: 12px 0 0; }
+
+@media (max-width: 900px) {
+  .lh-grid { grid-template-columns: 1fr; }
+  .lesson-hero { padding: 20px 18px; }
+  .lesson-hero h2 { font-size: 20px; }
+  .path-cards { grid-template-columns: repeat(2, 1fr); }
+}
