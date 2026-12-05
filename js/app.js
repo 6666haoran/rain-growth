@@ -15,6 +15,7 @@ window.EHW = window.EHW || {};
   function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
   function today() { return new Date().toISOString().slice(0, 10); }
+  function r1(x) { return Math.round(x * 10) / 10; }
   function fmtDate(iso) { return iso ? String(iso).slice(0, 10) : ''; }
 
   function weekKey(d) {
@@ -29,7 +30,7 @@ window.EHW = window.EHW || {};
   var STATUS = {
     not_started: '未开始', in_progress: '进行中', done: '已完成', blocked: '遇到问题'
   };
-  var VERSION = 'v1.3';
+  var VERSION = 'v1.4';
   var DIFF = { beginner: '入门', intermediate: '进阶', advanced: '挑战' };
   var TASK_TYPE = { core: '核心', extend: '拓展', plus: '加练' };
 
@@ -71,6 +72,8 @@ window.EHW = window.EHW || {};
   NAV.forEach(function (g) { g.items.forEach(function (i) { PAGE_META[i.id] = i; }); });
   PAGE_META.projectDetail = { id: 'projectDetail', name: '项目详情', icon: 'box', q: '这个项目具体怎么做？' };
   PAGE_META.lesson = { id: 'lesson', name: 'STM32 跟做课', icon: 'route', q: '照着做，做到什么样算成？' };
+  PAGE_META.ai = { id: 'ai', name: '计算机与 AI 实践', icon: 'box', q: '从一份实验数据开始' };
+  PAGE_META.aiTask = { id: 'aiTask', name: '任务详情', icon: 'box', q: '这项任务怎么算完成？' };
 
   var SIDE_TERMS = {
     dashboard: ['mcu', 'gpio', 'adc', 'sensor'],
@@ -86,7 +89,7 @@ window.EHW = window.EHW || {};
   };
 
   /* ============ 派生数据 ============ */
-  var state, route, progress, taskIndex = {};
+  var state, route, progress, sched, taskIndex = {};
 
   function ensureUi() {
     var ui = state.ui;
@@ -97,6 +100,8 @@ window.EHW = window.EHW || {};
     ui.quickDraft = ui.quickDraft || {};
     ui.toolchain = ui.toolchain || 'spl';
     ui.lessonId = ui.lessonId || 'W04';
+    ui.aiTaskId = ui.aiTaskId || 'AI-EX-01';
+    ui.aiShowAll = !!ui.aiShowAll;
     ui.assessMode = ui.assessMode || (state.assessed ? 'result' : 'quick');
     ui.compTab = ui.compTab || 'dachuang';
     ui.glossaryQuery = ui.glossaryQuery || '';
@@ -108,6 +113,11 @@ window.EHW = window.EHW || {};
     ui.detailId = ui.detailId || 'A';
     state.milestone = state.milestone || { projectId: '', stage: 'Q1' };
     state.milestone.gates = state.milestone.gates || {};
+    /* 旧备份可能没有 ai 字段：按默认值补齐，保留已有数据 */
+    var aiDef = { enabled: false, routes: [], mainRoute: null, ability: {}, abilitySkipped: false, abilityDone: false, abilityLevel: null, conds: {}, level: {}, regularHours: null, weekOverride: {}, deadlines: [], evidence: {} };
+    state.ai = Object.assign({}, aiDef, state.ai || {});
+    ['routes', 'deadlines'].forEach(function (k) { if (!Array.isArray(state.ai[k])) state.ai[k] = []; });
+    ['ability', 'conds', 'level', 'weekOverride', 'evidence'].forEach(function (k) { if (!state.ai[k] || typeof state.ai[k] !== 'object') state.ai[k] = {}; });
   }
 
   function compute() {
@@ -123,6 +133,98 @@ window.EHW = window.EHW || {};
     });
     EHW.route = route;
     EHW.progress = progress;
+    sched = buildSchedule();
+    EHW.sched = sched;
+  }
+
+  /* ============ 动态排程：合并硬件路线与 AI 专题，共用一个时间预算 ============ */
+  var LEVEL_RANK = { zero: 0, script: 1, app: 2 };
+
+  function aiConds() {
+    var c = state.ai.conds || {};
+    var r = L.resources(state.profile);
+    return {
+      computer: true,
+      python: !!c.python,
+      model: !!c.model,
+      board: r.has('mcu') && !r.unconfirmed,
+      data: !!c.data,
+      team: !!c.team || state.profile.teamStatus === 'has_team' || state.profile.teamStatus === 'lab_team'
+    };
+  }
+
+  function aiTaskList() {
+    var list = [];
+    route.weeks.forEach(function (w) {
+      if (w.state === 'skipped') return;
+      w.tasks.forEach(function (t) {
+        list.push({
+          id: t.id, minutes: t.minutes, deps: [], cond: null,
+          type: t.type === 'core' ? 'core' : 'optional', contiguous: true, route: 'hw', title: t.title
+        });
+      });
+    });
+    var sel = state.ai.routes || [];
+    var added = {};
+    function pushAi(t, rid) {
+      if (added[t.id]) return;
+      added[t.id] = true;
+      list.push({
+        id: t.id, minutes: t.minutes, deps: t.deps || [], cond: t.cond || null,
+        type: t.type || 'core', contiguous: false, steps: t.steps || [], route: rid,
+        fallbackId: t.fallbackId || null, title: t.title
+      });
+    }
+    sel.forEach(function (rid) {
+      var r = EHW.ai.routes.filter(function (x) { return x.id === rid; })[0];
+      if (!r) return;
+      var lvlKey = state.ai.level[rid] || 'zero';
+      var lvl = LEVEL_RANK[lvlKey];
+      var startId = r.startByLevel[lvlKey] || r.startByLevel.zero;
+      r.tasks.forEach(function (t) {
+        /* 入门型路线只有入门任务，始终保留；其他路线按起点过滤，但起点任务一定入选 */
+        if (r.entryOnly || LEVEL_RANK[t.level] >= lvl || t.id === startId) pushAi(t, rid);
+      });
+    });
+    EHW.ai.exercises.forEach(function (e) {
+      if (e.shared.some(function (s) { return sel.indexOf(s) > -1; })) pushAi(e, e.route);
+    });
+    /* 被待条件任务引用的替代练习，即使超出当前起点也要能排 */
+    var need = {};
+    list.forEach(function (t) { if (t.fallbackId) need[t.fallbackId] = true; });
+    Object.keys(need).forEach(function (fid) {
+      if (added[fid]) return;
+      var t = EHW.aiTask(fid);
+      if (t) pushAi(t, t.routeId);
+    });
+    return list;
+  }
+
+  function buildSchedule() {
+    var loggedH = state.timeLog
+      .filter(function (t) { return t.week === weekKey(new Date()); })
+      .reduce(function (s, t) { return s + Number(t.hours || 0); }, 0);
+    var done = {};
+    Object.keys(state.taskStates).forEach(function (id) {
+      if (state.taskStates[id].status === 'done') done[id] = true;
+    });
+    return L.schedule({
+      regularHours: state.ai.regularHours || state.profile.weeklyHours,
+      weekOverride: state.ai.weekOverride || null,
+      loggedThisWeek: loggedH * 60,
+      startWeekKey: weekKey(new Date()),
+      tasks: aiTaskList(),
+      done: done,
+      conds: aiConds(),
+      deadlines: state.ai.deadlines || [],
+      mainRoute: state.ai.mainRoute || null
+    });
+  }
+
+  function taskTitle(id) {
+    if (taskIndex[id]) return taskIndex[id].task.title;
+    var t = EHW.aiTask(id);
+    return t ? t.title : id;
   }
 
   function labConditionList() {
@@ -329,7 +431,7 @@ window.EHW = window.EHW || {};
     opts = opts || {};
     var st = taskState(task.id);
     var cls = st.status === 'done' ? 'is-done' : st.status === 'blocked' ? 'is-blocked' : st.status === 'in_progress' ? 'is-progress' : '';
-    var open = !!state.ui.openTasks[task.id] || st.status === 'blocked';
+    var open = opts.forceOpen || !!state.ui.openTasks[task.id] || st.status === 'blocked';
     var checks = st.checks || [];
     var acc = (task.acceptance || []).map(function (a, i) {
       var on = !!checks[i];
@@ -530,6 +632,31 @@ window.EHW = window.EHW || {};
       '</div></section>';
 
     var warmDone = taskState('WARM-01').status === 'done';
+    if (state.ai.enabled) {
+      var s = sched;
+      var next = s.nextTask;
+      html += '<section class="section mt-16" id="aiPlanHome"><div class="card" style="border-color:var(--brand-500)">' +
+        '<div class="card-head"><h2>本周总计划</h2><span class="sub">硬件 + 软件路线合并</span>' +
+        '<span class="spacer"></span><button class="btn btn-ghost btn-sm" data-action="nav" data-page="ai">调整时间与路线</button></div>' +
+        '<div class="grid grid-4">' +
+          stat('本周可用', s.thisWeek.available + ' 小时', s.thisWeek.override ? '本周临时调整' : '常规预算') +
+          stat('已登记用时', r1(s.thisWeek.logged / 60) + ' 小时', '在「我的进度」记录') +
+          stat('本周可排', s.thisWeek.capacity + ' 小时', '预留 20% 缓冲') +
+          stat('预计里程碑', s.milestone.label === '待确认' ? '待确认' : (s.milestone.date || '—'), s.milestone.reason || '必做任务完成时') +
+        '</div>' +
+        (s.thisWeek.paused ? '<div class="note note-warn mt-12"><span class="note-ico">⏸</span><div>本周填了 0 小时，计划暂停；下周从当前进度继续。</div></div>' : '') +
+        (next
+          ? '<div class="focus-item mt-16"><span class="focus-num">1</span><div class="focus-body">' +
+            '<div class="focus-title">下一项：' + esc(taskTitle(next.id)) + '</div>' +
+            '<div class="focus-meta">约 ' + next.minutes + ' 分钟 · ' + esc(next.weekKey) + '</div></div>' +
+            (EHW.aiTask(next.id)
+              ? '<button class="btn btn-primary btn-sm" data-action="ai-open-task" data-id="' + next.id + '">继续</button>'
+              : '<button class="btn btn-secondary btn-sm" data-action="go-week" data-week="' + (taskIndex[next.id] ? taskIndex[next.id].weekId : 'W01') + '">去完成</button>') +
+            '</div>'
+          : '<div class="note note-ok mt-16"><span class="note-ico">✅</span><div>当前没有待排任务。</div></div>') +
+        (s.blocked.length ? '<p class="small muted mt-12">待条件任务 ' + s.blocked.length + ' 项，原因和替代练习见专题页。</p>' : '') +
+        '</div></section>';
+    }
     if (!warmDone) {
       var ft = EHW.firstTask;
       var warmChecks = taskState('WARM-01').checks || [];
@@ -771,13 +898,20 @@ window.EHW = window.EHW || {};
       '<p class="section-sub">先做硬性条件过滤，再按兴趣和目标排序。</p>' +
       '<div class="grid grid-2">' + recs.map(function (r) { return projectCard(r.project, r); }).join('') + '</div></section>';
 
-    html += '<section class="section"><div class="card"><div class="card-head"><h3>尚待确认的条件</h3></div>' +
-      (route.pending.length
+    html += '<section class="section"><div class="card"><div class="card-head"><h3>尚待确认的条件</h3></div>' +      (route.pending.length
         ? '<ul class="small">' + route.pending.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
           '<div class="btn-row mt-12"><button class="btn btn-secondary btn-sm" data-action="nav" data-page="lab">去填写实验室条件</button>' +
           '<button class="btn btn-ghost btn-sm" data-action="start-assess">修改评估</button></div>'
         : '<p class="small muted">暂无。条件变化后回到这里重新生成路线即可。</p>') +
       '</div></section>';
+
+    html += '<section class="section"><div class="card"><div class="card-head"><h3>计算机与 AI 实践</h3>' +
+      '<span class="sub">' + (state.ai.enabled ? '已启用，与硬件路线共用时间预算' : '可跳过；想学软件、模型或算法时启用') + '</span></div>' +
+      '<p class="small">' + esc(EHW.ai.intro) + '</p>' +
+      '<div class="btn-row mt-12"><button class="btn btn-secondary btn-sm" data-action="nav" data-page="ai">' +
+      (state.ai.enabled ? '进入专题' : '查看专题') + '</button>' +
+      (state.ai.enabled ? '' : '<button class="btn btn-ghost btn-sm" data-action="ai-enable" data-with-ability="1">启用并做能力检查</button>') +
+      '</div></div></section>';
     return html;
   }
 
@@ -925,6 +1059,334 @@ window.EHW = window.EHW || {};
 
   PAGES.lesson = renderLesson;
 
+  /* ============ 计算机与 AI 实践专题 ============ */
+  function aiRoute(id) {
+    return EHW.ai.routes.filter(function (r) { return r.id === id; })[0];
+  }
+
+  function aiStartTask(rid) {
+    var r = aiRoute(rid);
+    if (!r) return 'AI-EX-01';
+    return r.startByLevel[state.ai.level[rid] || 'zero'] || r.startByLevel.zero;
+  }
+
+  function abilityDone() {
+    return !!state.ai.abilityDone;
+  }
+
+  function renderAbilitySummary() {
+    var picked = EHW.ai.abilityCheck.filter(function (q) { return !q.multi; }).map(function (q) {
+      var opt = q.options.filter(function (o) { return o.id === state.ai.ability[q.id]; })[0];
+      return q.name + '：' + (opt ? opt.name : '未选');
+    });
+    var condQ = EHW.ai.abilityCheck.filter(function (q) { return q.multi; })[0];
+    var skipped = state.ai.abilitySkipped && !state.ai.abilityDone;
+    return '<section class="section" id="aiAbility"><div class="card"><div class="card-head"><h3>能力检查</h3>' +
+      '<span class="sub">' + (skipped ? '已跳过，按零基础起步' : '已完成，路线起点按能力维度分别确定') + '</span>' +
+      '<span class="spacer"></span><button class="btn btn-ghost btn-sm" data-action="ai-redo-ability">' + (skipped ? '补做' : '重新做') + '</button></div>' +
+      (skipped ? '' : '<ul class="small">' + picked.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
+        '<p class="small muted mt-8">编程可以跳级，接口或项目能力从基础起步——各路线的起点按上表分别确定。</p>') +
+      (condQ ? '<div class="mt-12"><div class="field-label">实际条件（随时可改，影响哪些任务能排）</div>' +
+        '<div class="opt-list cols-2 mt-8">' + condQ.options.map(function (o) {
+          var on = !!state.ai.conds[o.id];
+          return '<label class="check' + (on ? ' is-on' : '') + '">' +
+            '<input type="checkbox" data-action="ai-cond" data-value="' + esc(o.id) + '"' + (on ? ' checked' : '') + '>' +
+            '<span class="check-main">' + esc(o.name) + '</span></label>';
+        }).join('') + '</div></div>' : '') +
+      '</div></section>';
+  }
+
+  function renderAbility() {
+    return '<section class="section" id="aiAbility"><h2>能力检查（可跳过，约 5 分钟）</h2>' +
+      '<p class="section-sub">用来决定每条路线从哪里开始；跳过就按零基础起步，随时可以回来补。</p>' +
+      EHW.ai.abilityCheck.map(function (q) {
+        var cur = state.ai.ability[q.id];
+        return '<div class="card"><div class="card-head"><h3>' + esc(q.name) + '</h3><span class="sub">决定：' + esc(q.decides) + '</span></div>' +
+          '<p class="small mb-12">' + esc(q.question) + '</p>' +
+          '<div class="opt-list' + (q.multi ? ' cols-2' : '') + '">' + q.options.map(function (o) {
+            var on = q.multi ? !!(state.ai.conds[o.id]) : cur === o.id;
+            return '<label class="check' + (on ? ' is-on' : '') + '">' +
+              '<input type="' + (q.multi ? 'checkbox' : 'radio') + '" name="ab-' + q.id + '" data-action="' + (q.multi ? 'ai-cond' : 'ai-ability') + '" data-q="' + q.id + '" data-value="' + esc(o.id) + '"' + (on ? ' checked' : '') + '>' +
+              '<span class="check-main">' + esc(o.name) + '</span></label>';
+          }).join('') + '</div></div>';
+      }).join('') +
+      '<div class="btn-row"><button class="btn btn-primary" data-action="ai-ability-finish">完成能力检查</button>' +
+      '<button class="btn btn-ghost" data-action="ai-skip-ability">跳过，按零基础开始</button></div></section>';
+  }
+
+  function renderPlanCard() {
+    var s = sched;
+    var next = s.nextTask;
+    var mainName = state.ai.mainRoute ? (aiRoute(state.ai.mainRoute) || {}).name : '未选择主路线';
+    var ov = state.ai.weekOverride || {};
+    var thisKey = s.thisWeek.weekKey;
+    var ovVal = ov.weekKey === thisKey ? ov.hours : '';
+    var blocked = s.blocked.slice(0, 4);
+    return '<section class="section" id="aiPlan"><div class="card">' +
+      '<div class="card-head"><h2>本周计划</h2><span class="sub">硬件与软件路线共用一个时间预算</span></div>' +
+      '<div class="grid grid-4">' +
+        stat('本周可用', s.thisWeek.available + ' 小时', s.thisWeek.override ? '本周临时调整' : '按常规预算') +
+        stat('已登记用时', r1(s.thisWeek.logged / 60) + ' 小时', '在「我的进度」记录') +
+        stat('本周可排', s.thisWeek.capacity + ' 小时', '预留 20% 作调试缓冲') +
+        stat('预计里程碑', s.milestone.label === '待确认' ? '待确认' : (s.milestone.date || '—'), s.milestone.reason || '必做任务全部完成时') +
+      '</div>' +
+      '<div class="row mt-16">' +
+        '<label class="field" style="max-width:220px"><span class="field-label">本周总可用时间（可填 0）</span>' +
+        '<input type="number" min="0" step="any" data-action="ai-week-hours" value="' + esc(ovVal) + '" placeholder="留空 = 按常规 ' + s.regularHours + ' 小时"></label>' +
+        '<label class="field" style="max-width:220px"><span class="field-label">常规每周时间</span>' +
+        '<input type="number" min="0" step="any" data-action="ai-regular-hours" value="' + esc(state.ai.regularHours || state.profile.weeklyHours) + '"></label>' +
+        '<span class="small muted">当前方向：' + esc(mainName) + '</span>' +
+      '</div>' +
+      (s.thisWeek.paused ? '<div class="note note-warn mt-12"><span class="note-ico">⏸</span><div>本周填了 0 小时，计划暂停；下周从当前进度继续。</div></div>' : '') +
+      (next
+        ? '<div class="focus-item mt-16"><span class="focus-num">1</span><div class="focus-body">' +
+          '<div class="focus-title">下一项：' + esc(taskTitle(next.id)) + '</div>' +
+          '<div class="focus-meta">约 ' + next.minutes + ' 分钟 · 排在 ' + esc(next.weekKey) + '</div></div>' +
+          (EHW.aiTask(next.id)
+            ? '<button class="btn btn-primary btn-sm" data-action="ai-open-task" data-id="' + next.id + '">继续</button>'
+            : '<button class="btn btn-secondary btn-sm" data-action="go-week" data-week="' + (taskIndex[next.id] ? taskIndex[next.id].weekId : 'W01') + '">去完成</button>') +
+          '</div>'
+        : '<div class="note note-ok mt-16"><span class="note-ico">✅</span><div>当前没有待排任务。可以提高每周时间，或在下面增加路线。</div></div>') +
+      (s.thisWeek.items.length
+        ? '<h4 class="mt-16 mb-8" style="font-size:14.5px">本周排入的任务</h4><ul class="small">' +
+          s.thisWeek.items.map(function (it) {
+            return '<li>' + esc(taskTitle(it.id)) + '（约 ' + it.minutes + ' 分钟' + (it.partial ? '，本周做 ' + it.stepsDone + '/' + it.stepsTotal + ' 步' : '') + '）</li>';
+          }).join('') + '</ul>'
+        : '') +
+      (blocked.length
+        ? '<h4 class="mt-16 mb-8" style="font-size:14.5px">待条件任务（' + s.blocked.length + '）</h4><ul class="small">' +
+          blocked.map(function (b) {
+            return '<li>' + esc(taskTitle(b.id)) + '：' + esc(b.reason) +
+              (b.fallbackId ? '。可先做「' + esc(taskTitle(b.fallbackId)) + '」' : '') + '</li>';
+          }).join('') + '</ul>'
+        : '') +
+      '</div></section>';
+  }
+
+  function renderRouteCards() {
+    return '<section class="section" id="aiRoutes"><h2>所有方向</h2>' +
+      '<p class="section-sub">路线卡只放三件事：想做的事、第一个小成果、起步条件。</p>' +
+      '<div class="grid grid-2">' + EHW.ai.routes.map(function (r) {
+        var selected = state.ai.routes.indexOf(r.id) > -1;
+        var startId = aiStartTask(r.id);
+        var lvl = state.ai.level[r.id] || 'zero';
+        return '<article class="project-card">' +
+          '<div class="row"><span class="badge badge-brand">路线 ' + r.id + '</span>' +
+          (selected ? '<span class="badge badge-ok">已加入</span>' : '') +
+          (state.ai.mainRoute === r.id ? '<span class="badge badge-warn">主路线</span>' : '') +
+          (r.entryOnly ? '<span class="badge">入门任务 + 进阶地图</span>' : '') + '</div>' +
+          '<div class="pc-title">' + esc(r.name) + '</div>' +
+          '<div class="pc-short">' + esc(r.want) + '</div>' +
+          '<div class="pc-metrics">' +
+            '<div class="pc-metric"><div class="pm-label">第一个小成果</div><div class="pm-value">' + esc(r.firstOutcome) + '</div></div>' +
+            '<div class="pc-metric"><div class="pm-label">起步条件</div><div class="pm-value">' + esc(r.startCond) + '</div></div>' +
+            '<div class="pc-metric"><div class="pm-label">当前起点</div><div class="pm-value">' + esc(EHW.ai.levels[lvl].name) + '</div></div>' +
+          '</div>' +
+          '<div class="small muted">阶段：' + r.stages.map(esc).join(' → ') + '</div>' +
+          '<div class="pc-foot">' +
+            '<button class="btn btn-primary btn-sm" data-action="ai-open-task" data-id="' + startId + '">从「' + esc(taskTitle(startId)) + '」开始</button>' +
+            '<button class="btn btn-secondary btn-sm" data-action="ai-toggle-route" data-route="' + r.id + '">' + (selected ? '移出我的路线' : '加入我的路线') + '</button>' +
+            (selected ? '<button class="btn btn-ghost btn-sm" data-action="ai-set-main" data-route="' + r.id + '">' + (state.ai.mainRoute === r.id ? '已设为主路线' : '设为主路线') + '</button>' : '') +
+          '</div></article>';
+      }).join('') + '</div></section>';
+  }
+
+  function renderExercises() {
+    return '<section class="section"><h2>三个 20–30 分钟的短练习</h2>' +
+      '<p class="section-sub">首版可以直接开始，不需要模型账号，也不需要开发板。</p>' +
+      '<div class="grid grid-3">' + EHW.ai.exercises.map(function (e) {
+        return '<div class="card"><div class="card-head"><h3>' + esc(e.title) + '</h3></div>' +
+          '<p class="small">' + esc(e.want) + '</p>' +
+          '<p class="small mt-8"><span class="muted">完成证据：</span>' + esc(e.outcome) + '</p>' +
+          '<div class="row mt-8"><span class="badge">约 ' + e.minutes + ' 分钟</span>' +
+          (e.shared.length > 1 ? '<span class="badge badge-brand">路线 ' + e.shared.join(' / ') + ' 共用</span>' : '<span class="badge">路线 ' + e.route + '</span>') + '</div>' +
+          '<button class="btn btn-secondary btn-sm mt-12" data-action="ai-open-task" data-id="' + e.id + '">查看任务</button></div>';
+      }).join('') + '</div></section>';
+  }
+
+  function renderMaps() {
+    var maps = EHW.ai.routes.filter(function (r) { return r.map; });
+    return '<section class="section"><h2>进阶地图</h2>' +
+      '<p class="section-sub">模型原理和算法竞赛先给入门任务与地图，后续批次逐步补齐。</p>' +
+      '<div class="grid grid-2">' + maps.map(function (r) {
+        return '<div class="card"><div class="card-head"><h3>' + esc(r.name) + '</h3><span class="sub">路线 ' + r.id + '</span></div>' +
+          r.map.map(function (st) {
+            return '<div class="mb-12"><div class="strong small">' + esc(st.stage) + '</div>' +
+              '<div>' + st.items.map(function (x) { return '<span class="tag">' + esc(x) + '</span>'; }).join('') + '</div></div>';
+          }).join('') + '</div>';
+      }).join('') + '</div></section>';
+  }
+
+  function renderDeadlines() {
+    var list = state.ai.deadlines || [];
+    return '<section class="section" id="aiDeadlines"><h2>截止日期</h2>' +
+      '<p class="section-sub">填入已核验的截止后，必需成果会被优先排期；排不完时会显示时间缺口。</p>' +
+      '<div class="card"><form data-form="deadline"><div class="grid grid-3">' +
+        field('label', '名称', 'text', '如：大创申报') +
+        field('date', '截止日期', 'date', '') +
+        '<label class="field"><span class="field-label">是否已核验</span><select name="verified"><option value="1">已核验（官网或本校通知）</option><option value="0">未核验（仅作参考）</option></select></label>' +
+        '</div>' +
+        '<label class="field mt-12"><span class="field-label">必需成果（可多选，来自你已加入的路线）</span>' +
+        '<select name="required" multiple size="4">' + aiTaskList().filter(function (t) { return t.route !== 'hw'; }).map(function (t) {
+          return '<option value="' + t.id + '">' + esc(taskTitle(t.id)) + '</option>';
+        }).join('') + '</select></label>' +
+        '<div class="btn-row mt-12"><button class="btn btn-primary btn-sm" type="submit">添加截止</button></div></form>' +
+      (list.length ? '<div class="table-wrap mt-16"><table><thead><tr><th>名称</th><th>截止</th><th>状态</th><th>必需成果</th><th></th></tr></thead><tbody>' +
+        list.map(function (d) {
+          return '<tr><td>' + esc(d.label) + '</td><td class="mono">' + esc(d.date) + '</td>' +
+            '<td>' + (d.verified ? '<span class="badge badge-ok">已核验</span>' : '<span class="badge badge-warn">未核验</span>') + '</td>' +
+            '<td class="small">' + esc((d.required || []).map(taskTitle).join('、') || '未指定') + '</td>' +
+            '<td><button class="btn btn-ghost btn-sm" data-action="ai-del-deadline" data-id="' + d.id + '">删除</button></td></tr>';
+        }).join('') + '</tbody></table></div>' : '<div class="empty mt-16">还没有截止日期。</div>') +
+      (sched.deadlineReports.length ? renderDeadlineReports() : '') +
+      '</div></section>';
+  }
+
+  function renderDeadlineReports() {
+    return '<h4 class="mt-16 mb-8" style="font-size:14.5px">时间缺口</h4>' +
+      sched.deadlineReports.map(function (rep) {
+        var ok = rep.shortfallHours <= 0;
+        return '<div class="note ' + (ok ? 'note-ok' : 'note-risk') + ' mb-8"><span class="note-ico">' + (ok ? '✅' : '⚠️') + '</span><div>' +
+          '<strong>' + esc(rep.label) + '（' + esc(rep.date) + '）</strong>：必需 ' + rep.needHours + ' 小时，截止前可排 ' + rep.availableHours + ' 小时。' +
+          (ok ? '时间够用。' : '缺约 ' + rep.shortfallHours + ' 小时，最早预计完成 ' + (rep.earliestFinish || '待确认') + '。') +
+          (rep.alternatives.length ? '<ul class="small mt-8">' + rep.alternatives.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul>' : '') +
+          '</div></div>';
+      }).join('');
+  }
+
+  PAGES.ai = function () {
+    var ai = state.ai;
+    var html = '<section class="hero"><h2>' + esc(EHW.ai.name) + '</h2>' +
+      '<p>' + esc(EHW.ai.intro) + '</p>' +
+      '<div class="btn-row">' +
+        '<button class="btn btn-primary btn-lg" data-action="ai-open-task" data-id="' + EHW.ai.fallbackTask + '">' + esc(EHW.ai.primaryBtn) + '</button>' +
+        '<button class="btn btn-secondary btn-lg" data-action="scroll-to" data-target="aiRoutes">' + esc(EHW.ai.secondaryBtn) + '</button>' +
+        '<button class="btn btn-secondary btn-lg" data-action="ai-open-task" data-id="' + EHW.ai.scriptsEntry + '">' + esc(EHW.ai.scriptEntryLabel) + '</button>' +
+      '</div>' +
+      '<div class="hero-meta"><span>' + esc(EHW.ai.noAccountNote) + '</span></div></section>';
+
+    if (!ai.enabled) {
+      html += '<section class="section mt-24"><div class="card"><div class="card-head"><h3>启用这个专题</h3></div>' +
+        '<p class="small">启用后，硬件路线和软件路线共用同一个每周时间预算，首页会显示合并后的本周计划。已有的任务进度、实验日志和备份都不受影响。</p>' +
+        '<div class="btn-row mt-12"><button class="btn btn-primary" data-action="ai-enable">启用专题</button>' +
+        '<button class="btn btn-ghost" data-action="ai-enable" data-with-ability="1">启用并先做能力检查</button></div></div></section>';
+    } else {
+      if (!abilityDone() && !ai.abilitySkipped) html += renderAbility();
+      else html += renderAbilitySummary();
+      html += renderPlanCard();
+    }
+    html += renderRouteCards();
+    html += renderExercises();
+    html += renderMaps();
+    if (ai.enabled) html += renderDeadlines();
+    html += '<section class="section"><h2>课程与赛事参考</h2>' +
+      EHW.ai.references.map(function (g) {
+        return '<div class="card"><div class="card-head"><h3>' + esc(g.group) + '</h3></div>' +
+          g.items.map(function (it) {
+            return '<div class="row mb-8"><a href="' + esc(it.url) + '" target="_blank" rel="noopener noreferrer">' + esc(it.name) + ' ↗</a>' +
+              '<span class="small muted">' + esc(it.use) + '</span><span class="tiny muted" style="margin-left:auto">核验 ' + esc(it.checked) + '</span></div>';
+          }).join('') + '</div>';
+      }).join('') + '</section>';
+    return html;
+  };
+
+  /* 任务详情：成果 → 准备 → 跟做 → 预期输出 → 验收 → 下一步 */
+  PAGES.aiTask = function () {
+    var id = state.ui.aiTaskId;
+    var t = EHW.aiTask(id);
+    if (!t) {
+      return '<div class="empty">找不到这个任务。<button class="btn btn-ghost btn-sm" data-action="nav" data-page="ai">返回专题</button></div>';
+    }
+    var isEx = !!t.isExercise;
+    var st = taskState(id);
+    var condOk = !t.cond || aiConds()[t.cond];
+    var taskLike = {
+      id: t.id, title: t.title, minutes: t.minutes,
+      difficulty: t.level === 'zero' ? 'beginner' : t.level === 'script' ? 'intermediate' : 'advanced',
+      type: t.type === 'optional' ? 'extend' : 'core',
+      acceptance: t.acceptance || []
+    };
+    var ev = state.ai.evidence[id] || [];
+
+    var html = '<div class="row mb-12">' +
+      '<button class="btn btn-ghost btn-sm" data-action="nav" data-page="ai">← 返回专题</button>' +
+      '<span class="badge badge-brand">路线 ' + esc(t.routeId) + ' · ' + esc(t.routeName) + '</span>' +
+      (t.shared && t.shared.length > 1 ? '<span class="badge">路线 ' + t.shared.join(' / ') + ' 共用</span>' : '') +
+      '<span class="badge">约 ' + t.minutes + ' 分钟</span>' + statusBadge(st.status) + '</div>';
+
+    html += '<section class="lesson-hero"><div class="lh-kicker">' + (isEx ? '短练习' : '任务') + ' · ' + esc(t.id) + '</div>' +
+      '<h2>' + esc(t.title) + '</h2>' +
+      (t.want ? '<p class="lh-sub">' + esc(t.want) + '</p>' : '') +
+      '<div class="lh-grid">' +
+        '<div class="lh-cell"><div class="lh-label">成果</div><p>' + esc(t.outcome || (t.acceptance || [])[0] || '') + '</p></div>' +
+        '<div class="lh-cell"><div class="lh-label">准备</div><ul>' +
+          '<li>条件：' + (t.cond ? esc(L.condName(t.cond)) + (condOk ? '（已具备）' : '（待具备）') : '无') + '</li>' +
+          '<li>用时：约 ' + t.minutes + ' 分钟</li>' +
+          (t.project ? '<li>关联项目：' + esc(t.project) + '</li>' : '') + '</ul></div>' +
+        '<div class="lh-cell lh-cell-narrow"><div class="lh-label">开始</div>' +
+          '<button class="btn btn-primary mt-8" data-action="scroll-to" data-target="aiTaskSteps">开始做</button></div>' +
+      '</div></section>';
+
+    if (!condOk) {
+      html += '<div class="note note-warn mt-16"><span class="note-ico">⏳</span><div><strong>这项任务还缺条件：' + esc(L.condName(t.cond)) + '。</strong>' +
+        '可以先做替代练习，或在「计算机与 AI 实践 → 能力检查」里更新你的条件。</div></div>';
+    }
+
+    html += '<section class="section mt-24" id="aiTaskSteps"><h2>跟做</h2>' +
+      '<div class="card">' +
+      (t.brief ? '<p class="mb-12">' + esc(t.brief) + '</p>' : '') +
+      (t.data ? '<div class="row mb-12">' + t.data.map(function (v, i) {
+        return '<span class="badge" style="font-size:15px;padding:6px 12px">第 ' + (i + 1) + ' 条：' + v + ' ' + esc(t.unit || '') + '</span>';
+      }).join('') + (t.threshold !== undefined ? '<span class="badge badge-warn" style="font-size:15px;padding:6px 12px">阈值 ' + t.threshold + ' ' + esc(t.unit || '') + '</span>' : '') + '</div>' : '') +
+      '<ol class="step-list">' + (t.steps || []).map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol>' +
+      '</div></section>';
+
+    if (t.needsSample) {
+      var sm = EHW.ai.samples;
+      html += '<section class="section"><h2>练习材料</h2><div class="grid grid-2">' +
+        (t.id === 'AI-EX-02'
+          ? [sm.serialClear, sm.serialBlur].map(function (s) {
+            return '<div class="card"><div class="card-head"><h3>' + esc(s.name) + '</h3></div>' +
+              '<pre class="codebox">' + esc(s.lines.join('\n')) + '</pre>' +
+              '<p class="tiny muted mt-8">' + esc(s.note) + '</p></div>';
+          }).join('')
+          : [sm.caseKnown, sm.caseUnknown].map(function (c) {
+            return '<div class="card"><div class="card-head"><h3>' + esc(c.name) + '</h3></div><p class="small">' + esc(c.text) + '</p></div>';
+          }).join('')) +
+        '</div></section>';
+    }
+
+    html += '<section class="section"><h2>预期输出</h2><div class="card">' +
+      (t.answer
+        ? '<details class="acc"><summary>做完再看参考答案</summary><div class="acc-body"><p class="small">' + esc(t.answer) + '</p></div></details>'
+        : '<p class="small">对照下面的完成标准自测；不确定时把结果发到「我的进度」的材料里。</p>') +
+      '</div></section>';
+
+    html += '<section class="section" id="aiTaskAccept"><h2>验收</h2>' +
+      '<p class="section-sub">勾选表示已自测通过；状态和「我的进度」是同一份。</p>' +
+      '<div class="card">' + renderTask(taskLike, { forceOpen: true }) +
+      (t.evidenceHint ? '<div class="note note-info mt-12"><span class="note-ico">📎</span><div>' + esc(t.evidenceHint) + '</div></div>' : '') +
+      '<h4 class="mt-16 mb-8" style="font-size:14.5px">成果材料</h4>' +
+      (ev.length ? '<ul class="small">' + ev.map(function (e) {
+        return '<li>' + esc(e.note || '') + (e.link ? ' <a href="' + esc(e.link) + '" target="_blank" rel="noopener noreferrer">打开链接 ↗</a>' : '') +
+          ' <span class="tiny muted">' + fmtDate(e.at) + '</span>' +
+          ' <button class="btn btn-ghost btn-sm" data-action="ai-del-evidence" data-task="' + id + '" data-id="' + e.id + '">删除</button></li>';
+      }).join('') + '</ul>' : '<p class="small muted">还没有材料。写下结论或贴上截图链接，方便以后写申报材料。</p>') +
+      '<form data-form="evidence" data-task="' + id + '" class="mt-12"><div class="grid grid-2">' +
+        field('note', '结论或说明', 'text', '如：最大值 30.8 ℃，第 3 条超限') +
+        field('link', '材料链接（可选）', 'text', '截图、代码或文档地址') +
+        '</div><div class="btn-row mt-12"><button class="btn btn-secondary btn-sm" type="submit">保存材料</button></div></form>' +
+      '</div></section>';
+
+    html += '<section class="section"><h2>下一步</h2><div class="card">' +
+      (t.next ? '<p class="small">下一项：' + esc(taskTitle(t.next)) + '</p>' +
+        '<button class="btn btn-primary btn-sm mt-8" data-action="ai-open-task" data-id="' + t.next + '">进入下一项</button>' : '') +
+      (t.link ? '<p class="small mt-12">' + esc(t.link) + '</p>' : '') +
+      '<div class="btn-row mt-12"><button class="btn btn-ghost btn-sm" data-action="nav" data-page="ai">回到专题</button></div>' +
+      '</div></section>';
+    return html;
+  };
+
   /* ============ 页面：学习路线 ============ */
   PAGES.learning = function () {
     var p = state.profile;
@@ -936,6 +1398,17 @@ window.EHW = window.EHW || {};
       '<div class="card"><div class="card-head"><h3>② 平台分支</h3></div><p class="small">根据实验室使用 STM32、ESP32 或其他平台选择。当前：<strong>' + esc(branch.name) + '</strong>。</p></div>' +
       '<div class="card"><div class="card-head"><h3>③ 项目进阶</h3></div><p class="small">根据最终项目再学机器视觉、信号处理、机器学习或电力电子。不要求同时学所有平台。</p></div>' +
       '</div></section>';
+
+    html += '<section class="section"><div class="card ai-entry">' +
+      '<div class="card-head"><h3>计算机与 AI 实践专题</h3>' +
+      '<span class="sub">' + (state.ai.enabled ? '已启用 · 与硬件路线共用时间预算' : '想学软件、模型或算法？从这里进') + '</span>' +
+      '<span class="spacer"></span>' +
+      '<button class="btn btn-primary btn-sm" data-action="nav" data-page="ai">' + (state.ai.enabled ? '进入专题' : '查看专题') + '</button></div>' +
+      '<p class="small">' + esc(EHW.ai.intro) + '</p>' +
+      '<div class="row mt-12">' +
+        '<button class="btn btn-secondary btn-sm" data-action="ai-open-task" data-id="' + EHW.ai.fallbackTask + '">' + esc(EHW.ai.primaryBtn) + '</button>' +
+        '<button class="btn btn-ghost btn-sm" data-action="nav" data-page="ai">' + esc(EHW.ai.secondaryBtn) + '</button>' +
+      '</div></div></section>';
 
     html += '<section class="section"><h2>路线总图</h2><p class="section-sub">点击节点跳到对应周次。虚线表示进阶内容，默认不展开。</p>' +
       '<div class="card"><div class="route-map">' + EHW.routeMap.map(function (n, i) {
@@ -1043,6 +1516,25 @@ window.EHW = window.EHW || {};
       (evals.length ? '<div class="grid grid-2">' + evals.map(function (e) { return projectCard(e.project, e); }).join('') + '</div>'
         : '<div class="empty">没有符合条件的项目。试试清除部分筛选条件。</div>') +
       '</section>';
+
+    html += '<section class="section"><h2>软件与 AI 项目</h2>' +
+      '<p class="section-sub">和硬件项目共用同一套进度、实验日志和竞赛计划；第一项任务都能在 20–45 分钟内起步。</p>' +
+      '<div class="grid grid-2">' + EHW.ai.projects.map(function (p) {
+        return '<article class="project-card">' +
+          '<div class="row"><span class="badge badge-brand">路线 ' + esc(p.route) + '</span>' +
+          p.contest.map(function (c) { return '<span class="badge">' + esc(c) + '</span>'; }).join('') + '</div>' +
+          '<div class="pc-title">' + esc(p.name) + '</div>' +
+          '<div class="pc-short">' + esc(p.short) + '</div>' +
+          '<div class="pc-metrics">' +
+            '<div class="pc-metric"><div class="pm-label">最小可用版本</div><div class="pm-value">' + esc(p.mvp) + '</div></div>' +
+            '<div class="pc-metric"><div class="pm-label">建议留档</div><div class="pm-value">' + esc(p.evidence) + '</div></div>' +
+          '</div>' +
+          '<div class="small"><span class="muted">核心问题：</span>' + esc(p.coreQuestion) + '</div>' +
+          '<div class="small muted">' + esc(p.link) + '</div>' +
+          '<div class="pc-foot"><button class="btn btn-primary btn-sm" data-action="ai-open-task" data-id="' + p.firstTask + '">从第一项任务开始</button>' +
+          '<button class="btn btn-ghost btn-sm" data-action="nav" data-page="ai">查看路线 ' + esc(p.route) + '</button></div>' +
+          '</article>';
+      }).join('') + '</div></section>';
 
     html += renderCompare();
     return html;
@@ -1161,6 +1653,18 @@ window.EHW = window.EHW || {};
       '</div>';
 
     html += renderGateEvaluator(p);
+
+    /* 硬件项目 ↔ 软件/AI 项目的衔接入口（改版设计 §2） */
+    var AI_LINK = { A: 'AI-P1', B: 'AI-P2', E: 'AI-P3' };
+    var aiProj = EHW.ai.projects.filter(function (x) { return x.id === AI_LINK[p.id]; })[0];
+    if (aiProj) {
+      html += '<div class="card mt-16"><div class="card-head"><h3>软件与 AI 衔接</h3>' +
+        '<span class="sub">同一个问题的软件侧做法</span></div>' +
+        '<p class="small"><strong>' + esc(aiProj.name) + '：</strong>' + esc(aiProj.short) + '</p>' +
+        '<p class="small mt-8">' + esc(aiProj.link) + '</p>' +
+        '<div class="btn-row mt-12"><button class="btn btn-secondary btn-sm" data-action="ai-open-task" data-id="' + aiProj.firstTask + '">从「' + esc(taskTitle(aiProj.firstTask)) + '」开始</button>' +
+        '<button class="btn btn-ghost btn-sm" data-action="nav" data-page="ai">查看路线 ' + esc(aiProj.route) + '</button></div></div>';
+    }
     return html;
   };
 
@@ -1203,6 +1707,7 @@ window.EHW = window.EHW || {};
       { id: 'dachuang', name: '大创' },
       { id: 'diansai', name: '电赛' },
       { id: 'chuangxin', name: '创新大赛' },
+      { id: 'aicontest', name: '计算机与 AI 赛事' },
       { id: 'maturity', name: '准备成熟度' },
       { id: 'roadmap', name: '两年路线' }
     ];
@@ -1233,9 +1738,36 @@ window.EHW = window.EHW || {};
     if (tab === 'dachuang') html += renderDachuang();
     else if (tab === 'diansai') html += renderDiansai();
     else if (tab === 'chuangxin') html += renderChuangxin();
+    else if (tab === 'aicontest') html += renderAiContests();
     else if (tab === 'maturity') html += renderMaturity();
     else html += renderRoadmap();
     return html;
+  };
+
+  function renderAiContests() {
+    var reports = sched.deadlineReports || [];
+    return '<section class="section"><h2>计算机与 AI 赛事</h2>' +
+      '<p class="section-sub">届次、截止和状态只写核实过的；未出通知的标「待发布」，校内时间请查教务或学院通知。</p>' +
+      '<div class="grid grid-2">' + EHW.ai.contests.map(function (c) {
+        var stCls = c.status.indexOf('待核验') > -1 ? 'badge-warn' : c.status.indexOf('已核验') > -1 ? 'badge-ok' : 'badge';
+        return '<article class="card"><div class="row mb-8">' +
+          '<span class="badge badge-brand">' + esc(c.type) + '</span>' +
+          '<span class="badge ' + stCls + '">' + esc(c.status) + '</span></div>' +
+          '<div class="strong">' + esc(c.name) + '</div>' +
+          '<p class="small mt-8"><span class="muted">届次：</span>' + esc(c.edition) + '</p>' +
+          '<p class="small"><span class="muted">官方截止：</span>' + esc(c.officialDeadline) + '</p>' +
+          '<p class="small"><span class="muted">校内截止：</span>' + esc(c.schoolDeadline) + '</p>' +
+          '<p class="small"><span class="muted">对应路线：</span>路线 ' + esc(c.route) + '</p>' +
+          '<div class="small mt-8"><span class="muted">现在能做的准备：</span>' + c.prep.map(esc).join('、') + '</div>' +
+          (c.note ? '<div class="note note-info mt-8" style="padding:8px 12px"><span class="note-ico">📌</span><div class="tiny">' + esc(c.note) + '</div></div>' : '') +
+          '<div class="row mt-12"><span class="tiny muted">核验 ' + esc(c.verified) + '</span>' +
+          '<a class="btn btn-secondary btn-sm" style="margin-left:auto" href="' + esc(c.official) + '" target="_blank" rel="noopener noreferrer">查看原文 ↗</a></div>' +
+          '</article>';
+      }).join('') + '</div></section>' +
+      '<section class="section"><div class="card"><div class="card-head"><h3>时间缺口</h3>' +
+      '<span class="sub">来自「计算机与 AI 实践 → 截止日期」</span></div>' +
+      (reports.length ? renderDeadlineReports() : '<div class="empty">还没有填入已核验的截止日期。填入后会显示最低必需成果、时间缺口和最早预计完成时间。</div>') +
+      '<div class="btn-row mt-12"><button class="btn btn-secondary btn-sm" data-action="nav" data-page="ai">去添加截止日期</button></div></div></section>';
   };
 
   function renderDachuang() {
@@ -1524,6 +2056,21 @@ window.EHW = window.EHW || {};
             '<td><button class="btn btn-ghost btn-sm" data-action="del-time" data-id="' + t.id + '">删除</button></td></tr>';
         }).join('') + '</tbody></table></div>' : '<div class="empty mt-16">还没有时间记录。</div>') +
       '</div></section>';
+
+    /* 成果材料（AI 专题） */
+    var evKeys = Object.keys(state.ai.evidence || {}).filter(function (k) { return (state.ai.evidence[k] || []).length; });
+    if (evKeys.length || state.ai.enabled) {
+      html += '<section class="section"><div class="card"><div class="card-head"><h3>成果材料</h3>' +
+        '<span class="sub">来自「计算机与 AI 实践」的任务，写申报材料时直接取用</span></div>' +
+        (evKeys.length ? evKeys.map(function (tid) {
+          return '<div class="mb-12"><div class="strong small">' + esc(taskTitle(tid)) + '</div>' +
+            '<ul class="small">' + state.ai.evidence[tid].map(function (e) {
+              return '<li>' + esc(e.note || '') + (e.link ? ' <a href="' + esc(e.link) + '" target="_blank" rel="noopener noreferrer">打开链接 ↗</a>' : '') +
+                ' <span class="tiny muted">' + fmtDate(e.at) + '</span></li>';
+            }).join('') + '</ul></div>';
+        }).join('') : '<div class="empty">还没有材料。在任务详情页的「验收」里可以保存结论和链接。</div>') +
+        '<p class="small muted mt-8">实验日志在下面，两者一起构成项目材料。</p></div></section>';
+    }
 
     /* 实验日志 */
     html += renderRecordSection('logs', '实验记录', LOG_FIELDS, state.logs,
@@ -1948,6 +2495,100 @@ window.EHW = window.EHW || {};
       var t = document.getElementById(el.dataset.target);
       if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
     },
+    'ai-enable': function (el) {
+      state.ai.enabled = true;
+      if (!state.ai.routes.length) state.ai.routes = ['A'];
+      if (!state.ai.mainRoute) state.ai.mainRoute = 'A';
+      S.save();
+      render();
+      if (el.dataset.withAbility) {
+        var a = document.getElementById('aiAbility');
+        if (a) a.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      toast('专题已启用，首页会显示合并后的本周计划。');
+    },
+    'ai-ability-finish': function () {
+      var missing = EHW.ai.abilityCheck.filter(function (q) { return !q.multi && !state.ai.ability[q.id]; });
+      if (missing.length) { toast('还有 ' + missing.length + ' 项没选：' + missing.map(function (q) { return q.name; }).join('、')); return; }
+      state.ai.abilityDone = true;
+      state.ai.abilitySkipped = false;
+      S.save();
+      render();
+      toast('能力检查已完成，路线起点已按你的情况调整。');
+    },
+    'ai-skip-ability': function () {
+      state.ai.abilitySkipped = true;
+      state.ai.abilityDone = false;
+      S.save();
+      render();
+      toast('已按零基础起步，随时可以回来补做能力检查。');
+    },
+    'ai-redo-ability': function () {
+      state.ai.ability = {};
+      state.ai.abilitySkipped = false;
+      state.ai.abilityDone = false;
+      S.save();
+      render();
+      var a = document.getElementById('aiAbility');
+      if (a) a.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    },
+    'ai-cond': function (el) {
+      state.ai.conds[el.dataset.value] = el.checked;
+      S.save();
+      render();
+    },
+    'ai-toggle-route': function (el) {
+      var rid = el.dataset.route;
+      var i = state.ai.routes.indexOf(rid);
+      if (i > -1) {
+        state.ai.routes.splice(i, 1);
+        if (state.ai.mainRoute === rid) state.ai.mainRoute = state.ai.routes[0] || null;
+      } else {
+        state.ai.routes.push(rid);
+        if (!state.ai.mainRoute) state.ai.mainRoute = rid;
+      }
+      state.ai.enabled = true;
+      S.save();
+      render();
+    },
+    'ai-set-main': function (el) {
+      state.ai.mainRoute = el.dataset.route;
+      S.save();
+      render();
+      toast('已设为主路线，优先排它的任务。');
+    },
+    'ai-open-task': function (el) {
+      state.ui.aiTaskId = el.dataset.id;
+      state.ui.page = 'aiTask';
+      S.save();
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    'ai-week-hours': function (el) {
+      var v = el.value.trim();
+      var key = weekKey(new Date());
+      if (v === '') delete state.ai.weekOverride;
+      else state.ai.weekOverride = { weekKey: key, hours: Math.max(0, Number(v) || 0) };
+      S.save();
+      render();
+    },
+    'ai-regular-hours': function (el) {
+      var v = Number(el.value);
+      state.ai.regularHours = v >= 0 ? v : null;
+      S.save();
+      render();
+    },
+    'ai-del-deadline': function (el) {
+      state.ai.deadlines = state.ai.deadlines.filter(function (d) { return d.id !== el.dataset.id; });
+      S.save();
+      render();
+    },
+    'ai-del-evidence': function (el) {
+      var list = state.ai.evidence[el.dataset.task] || [];
+      state.ai.evidence[el.dataset.task] = list.filter(function (e) { return e.id !== el.dataset.id; });
+      S.save();
+      render();
+    },
     'auto-branch': function () {
       state.branchOverride = null;
       S.save();
@@ -2289,6 +2930,22 @@ window.EHW = window.EHW || {};
       state.ui.quickDraft = state.ui.quickDraft || {};
       state.ui.quickDraft[el.dataset.step] = el.dataset.value;
       S.save(); render();
+    } else if (action === 'ai-ability') {
+      var qid = el.dataset.q;
+      state.ai.ability[qid] = el.dataset.value;
+      /* 能力检查按维度映射到路线起点：编程可以跳级，接口或项目能力从基础起步 */
+      EHW.ai.routes.forEach(function (r) {
+        var ranks = (r.levelFrom || []).map(function (id) {
+          var qq = EHW.ai.abilityCheck.filter(function (x) { return x.id === id; })[0];
+          var opt = qq && qq.options.filter(function (o) { return o.id === state.ai.ability[id]; })[0];
+          return LEVEL_RANK[opt ? opt.level : 'zero'];
+        });
+        var lowest = ranks.length ? Math.min.apply(null, ranks) : 0;
+        state.ai.level[r.id] = Object.keys(LEVEL_RANK).filter(function (k) { return LEVEL_RANK[k] === lowest; })[0];
+      });
+      var codeOpt = EHW.ai.abilityCheck[0].options.filter(function (o) { return o.id === state.ai.ability['ab-code']; })[0];
+      state.ai.abilityLevel = codeOpt ? codeOpt.level : 'zero';
+      S.save(); render();
     } else if (action === 'lab-status') {
       var f = el.dataset.field;
       state.labConditions[f] = state.labConditions[f] || { status: 'unknown', value: '' };
@@ -2347,6 +3004,21 @@ window.EHW = window.EHW || {};
       if (!data.week || !h || h <= 0) { toast('请填写周次和有效小时数。'); return; }
       state.timeLog.push({ id: uid(), week: data.week, hours: h, note: data.note || '' });
       toast('时间记录已保存。');
+    } else if (form.dataset.form === 'deadline') {
+      if (!data.label || !data.date) { toast('请填写名称和截止日期。'); return; }
+      var reqSel = form.elements.required;
+      var reqIds = reqSel ? Array.prototype.filter.call(reqSel.options, function (o) { return o.selected; }).map(function (o) { return o.value; }) : [];
+      state.ai.deadlines.push({
+        id: uid(), label: data.label, date: data.date,
+        verified: data.verified === '1', required: reqIds, scope: 'official'
+      });
+      toast('截止日期已添加，必需成果会优先排期。');
+    } else if (form.dataset.form === 'evidence') {
+      var tid = form.dataset.task;
+      if (!data.note && !data.link) { toast('请填写结论或材料链接。'); return; }
+      state.ai.evidence[tid] = state.ai.evidence[tid] || [];
+      state.ai.evidence[tid].push({ id: uid(), at: new Date().toISOString(), note: data.note || '', link: data.link || '' });
+      toast('材料已保存。');
     } else if (form.dataset.form === 'record') {
       var list = kind === 'logs' ? state.logs : kind === 'reviews' ? state.reviews : state.contest[kind];
       var editing = state.ui.editing && state.ui.editing.kind === kind ? state.ui.editing : null;

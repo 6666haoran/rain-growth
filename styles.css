@@ -711,3 +711,20 @@ details.acc > .acc-body > *:first-child { margin-top: 14px; }
   .lesson-hero h2 { font-size: 20px; }
   .path-cards { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* ---------------- 计算机与 AI 实践专题（只增所需，复用现有排版与控件） ---------------- */
+.ai-entry { border-color: var(--brand-100); background: linear-gradient(180deg, var(--brand-50), var(--surface) 70%); }
+.ai-entry .card-head h3 { color: var(--brand-900); }
+.ai-entry .btn-row { gap: 8px; }
+#aiPlan .grid-4 .stat-value, #aiPlanHome .grid-4 .stat-value { font-size: 20px; }
+.ai-entry + .section { margin-top: 26px; }
+@media (max-width: 900px) {
+  .ai-entry .card-head { flex-wrap: wrap; }
+  .ai-entry .card-head .spacer { display: none; }
+}
+
+/* 本周计划的四个统计块：窄一点的下限，保证桌面一行四项 */
+#aiPlan .grid-4, #aiPlanHome .grid-4 { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+@media (max-width: 560px) {
+  #aiPlan .grid-4, #aiPlanHome .grid-4 { grid-template-columns: repeat(2, 1fr); }
+}

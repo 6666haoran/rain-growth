@@ -35,6 +35,22 @@ window.EHW = window.EHW || {};
         trials: []
       },
       milestone: { projectId: '', stage: 'Q1' },
+      /* 计算机与 AI 实践专题（改版设计 §8：保留现有本地键，历史任务 ID 与旧备份照常读取） */
+      ai: {
+        enabled: false,
+        routes: [],
+        mainRoute: null,
+        ability: {},
+        abilitySkipped: false,
+        abilityDone: false,
+        abilityLevel: null,
+        conds: {},
+        level: {},
+        regularHours: null,
+        weekOverride: {},
+        deadlines: [],
+        evidence: {}
+      },
       ui: { page: 'dashboard', hoursView: null, branchView: null, detailId: 'A', filters: {} }
     };
   }
@@ -99,6 +115,7 @@ window.EHW = window.EHW || {};
       s.quickAssessed = false;
       s.ui.hoursView = null;
       s.ui.branchView = null;
+      s.ai = Object.assign({}, s.ai, { regularHours: null, weekOverride: {} });
       store.save();
       return s;
     },

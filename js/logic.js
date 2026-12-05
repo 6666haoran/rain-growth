@@ -429,5 +429,263 @@ window.EHW = window.EHW || {};
     };
   };
 
+  /* ---------- 动态排程（对应改版设计 §6） ---------- */
+  var BUFFER = 0.8; // 可安排任务时间占 80%，其余作为部署、调试和沟通缓冲
+
+  L.weekKeyOf = function (d) {
+    var t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+    var dayNum = t.getUTCDay() || 7;
+    t.setUTCDate(t.getUTCDate() + 4 - dayNum);
+    var yearStart = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+    var weekNo = Math.ceil((((t - yearStart) / 86400000) + 1) / 7);
+    return t.getUTCFullYear() + '-W' + (weekNo < 10 ? '0' : '') + weekNo;
+  };
+
+  L.keyToDate = function (key) {
+    var m = /^(\d{4})-W(\d{2})$/.exec(key);
+    if (!m) return new Date();
+    var jan4 = new Date(Date.UTC(Number(m[1]), 0, 4));
+    var day = jan4.getUTCDay() || 7;
+    var monday = new Date(jan4);
+    monday.setUTCDate(jan4.getUTCDate() - day + 1 + (Number(m[2]) - 1) * 7);
+    return monday;
+  };
+
+  L.addWeeks = function (key, n) {
+    var d = L.keyToDate(key);
+    d.setUTCDate(d.getUTCDate() + 7 * n);
+    return L.weekKeyOf(d);
+  };
+
+  L.keyToISO = function (key, endOfWeek) {
+    var d = L.keyToDate(key);
+    if (endOfWeek) d.setUTCDate(d.getUTCDate() + 6);
+    return d.toISOString().slice(0, 10);
+  };
+
+  function r1(x) { return Math.round(x * 10) / 10; }
+
+  var COND_NAME = {
+    computer: '可写代码的电脑', python: 'Python 环境', model: '模型调用环境',
+    board: '开发板', data: '实验数据', team: '队友或导师'
+  };
+  L.condName = function (c) { return COND_NAME[c] || c; };
+
+  /* input:
+     regularHours   常规每周时间
+     weekOverride   {weekKey, hours} 本周总可用时间（可填 0）
+     loggedThisWeek 本周已登记实作用时（分钟）
+     startWeekKey   起始周（默认当前周）
+     tasks          [{id, minutes, deps[], cond, type:'core'|'optional', contiguous, steps[], route, fallbackId}]
+     done           {taskId:true}
+     conds          {computer:true, model:false, ...}
+     deadlines      [{id, label, date, required:[taskId], verified, scope}]
+     mainRoute      学生主路线 id
+     返回：weeks / thisWeek / blocked / unscheduled / nextTask / milestone / deadlineReports */
+  L.schedule = function (input) {
+    input = input || {};
+    var regular = Number(input.regularHours) || 0;
+    var logged = Number(input.loggedThisWeek) || 0;
+    var startKey = input.startWeekKey || L.weekKeyOf(new Date());
+    var ov = input.weekOverride;
+    var override = ov && ov.weekKey === startKey ? Number(ov.hours) : null;
+    var availThis = override === null ? regular : override;
+    var done = input.done || {};
+    var conds = input.conds || {};
+    var deadlines = (input.deadlines || []).filter(function (d) { return d.verified && d.date; });
+    var mainRoute = input.mainRoute || null;
+
+    /* 1) 去重：公共任务只占一次工时 */
+    var seen = {}, tasks = [];
+    (input.tasks || []).forEach(function (t, i) {
+      if (seen[t.id]) {
+        if (t.route && seen[t.id].sharedWith.indexOf(t.route) === -1) seen[t.id].sharedWith.push(t.route);
+        return;
+      }
+      var copy = {};
+      Object.keys(t).forEach(function (k) { copy[k] = t[k]; });
+      copy.order = i;
+      copy.sharedWith = t.route ? [t.route] : [];
+      seen[t.id] = copy;
+      tasks.push(copy);
+    });
+    var byId = {};
+    tasks.forEach(function (t) { byId[t.id] = t; });
+
+    /* 2) 分类：已完成 / 待条件 / 待排 */
+    var blocked = [], pending = [], unscheduled = [];
+    tasks.forEach(function (t) {
+      if (done[t.id]) return;
+      if (t.cond && !conds[t.cond]) {
+        blocked.push({ id: t.id, cond: t.cond, reason: '缺少' + L.condName(t.cond), fallbackId: t.fallbackId || null });
+        return;
+      }
+      pending.push(t);
+    });
+    var changed = true, guard = 0;
+    while (changed && guard++ < 30) {
+      changed = false;
+      pending = pending.filter(function (t) {
+        var bad = (t.deps || []).filter(function (d) {
+          return byId[d] && !done[d] && blocked.some(function (b) { return b.id === d; });
+        });
+        if (bad.length) {
+          blocked.push({ id: t.id, dep: bad[0], reason: '前置任务 ' + bad[0] + ' 待条件', fallbackId: t.fallbackId || null });
+          changed = true;
+          return false;
+        }
+        return true;
+      });
+    }
+    /* 待条件任务没有自己的替代练习时，继承前置任务的替代练习 */
+    blocked.forEach(function (b) {
+      if (b.fallbackId) return;
+      var t = byId[b.id];
+      (t && t.deps || []).forEach(function (d) {
+        var db = blocked.filter(function (x) { return x.id === d; })[0];
+        if (db && db.fallbackId && !b.fallbackId) b.fallbackId = db.fallbackId;
+      });
+    });
+
+    /* 3) 优先级：已核验截止 > 主路线 > 原始顺序 */
+    var deadlineRank = {};
+    deadlines.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).forEach(function (d, i) {
+      (d.required || []).forEach(function (id) { if (deadlineRank[id] === undefined) deadlineRank[id] = i; });
+    });
+    function prio(t) {
+      if (deadlineRank[t.id] !== undefined) return 0;
+      if (mainRoute && t.route === mainRoute) return 1;
+      return 2;
+    }
+    pending.sort(function (a, b) { return prio(a) - prio(b) || a.order - b.order; });
+
+    /* 4) 装入每周（内部统一用分钟，避免小时/分钟混用） */
+    var regularMin = regular * 60;
+    var availThisMin = availThis * 60;
+    var capThis = Math.max(0, BUFFER * availThisMin - logged);
+    var maxCap = Math.max(capThis, BUFFER * regularMin);
+    pending = pending.filter(function (t) {
+      if (t.contiguous && t.minutes > maxCap) {
+        unscheduled.push({ id: t.id, reason: '需要连续时段，单次 ' + t.minutes + ' 分钟超过每周可用容量（约 ' + Math.round(maxCap) + ' 分钟）' });
+        return false;
+      }
+      return true;
+    });
+
+    var weeks = [], remaining = pending.slice(), placed = {}, idx = 0, MAXW = 120;
+    var curCap = capThis;
+    while (remaining.length && idx < MAXW) {
+      var items = [], used = 0, progress = true;
+      while (progress && remaining.length) {
+        progress = false;
+        for (var i = 0; i < remaining.length; i++) {
+          var t = remaining[i];
+          var depsOk = (t.deps || []).every(function (d) { return !byId[d] || done[d] || placed[d]; });
+          if (!depsOk) continue;
+          var left = curCap - used;
+          if (t.contiguous) {
+            if (t.minutes > left) continue;
+            items.push({ id: t.id, minutes: t.minutes, partial: false, priority: prio(t) });
+            used += t.minutes;
+          } else if (t.minutes <= left) {
+            items.push({ id: t.id, minutes: t.minutes, partial: false, priority: prio(t) });
+            used += t.minutes;
+          } else {
+            var n = (t.steps || []).length;
+            var per = n ? t.minutes / n : t.minutes;
+            var fit = Math.floor(left / per);
+            if (fit < 1) continue;
+            items.push({ id: t.id, minutes: Math.round(per * fit), partial: true, stepsDone: fit, stepsTotal: n, priority: prio(t) });
+            used += per * fit;
+          }
+          placed[t.id] = true;
+          remaining.splice(i, 1);
+          progress = true;
+          break;
+        }
+      }
+      weeks.push({ weekKey: L.addWeeks(startKey, idx), capacityMin: Math.round(curCap), usedMin: Math.round(used), capacity: r1(curCap / 60), used: r1(used / 60), items: items });
+      idx++;
+      curCap = BUFFER * regularMin;
+      if (curCap <= 0) break;
+    }
+    remaining.forEach(function (t) {
+      unscheduled.push({ id: t.id, reason: regular <= 0 ? '常规每周时间为 0，无法排期' : '超出排期范围（超过 ' + MAXW + ' 周）' });
+    });
+
+    /* 5) 里程碑与截止倒排 */
+    var thisWeek = weeks[0] || { weekKey: startKey, capacityMin: 0, usedMin: 0, capacity: 0, used: 0, items: [] };
+    var nextTask = null;
+    for (var w = 0; w < weeks.length && !nextTask; w++) {
+      if (weeks[w].items.length) nextTask = { id: weeks[w].items[0].id, minutes: weeks[w].items[0].minutes, weekKey: weeks[w].weekKey };
+    }
+    var coreLeft = tasks.filter(function (t) { return t.type !== 'optional' && !done[t.id]; });
+    var coreBlocked = coreLeft.filter(function (t) { return blocked.some(function (b) { return b.id === t.id; }) || unscheduled.some(function (u) { return u.id === t.id; }); });
+    var lastCoreWeek = null;
+    weeks.forEach(function (wk) {
+      if (wk.items.some(function (it) { var t = byId[it.id]; return t && t.type !== 'optional'; })) lastCoreWeek = wk.weekKey;
+    });
+    var milestone;
+    if (regular <= 0) milestone = { date: null, label: '待确认', reason: '常规每周时间为 0' };
+    else if (coreBlocked.length) milestone = { date: null, label: '待确认', reason: '有 ' + coreBlocked.length + ' 项必做任务待条件或排不下' };
+    else if (!lastCoreWeek) milestone = { date: null, label: '已完成', reason: '没有剩余必做任务' };
+    else milestone = { date: L.keyToISO(lastCoreWeek, true), label: L.keyToISO(lastCoreWeek, true), reason: '' };
+
+    var reports = deadlines.map(function (d) {
+      var req = (d.required || []).filter(function (id) { return byId[id] && !done[id]; });
+      var needMin = req.reduce(function (s, id) { return s + byId[id].minutes; }, 0);
+      var avail = 0, k = startKey, n = 0;
+      while (n < 200) {
+        var wkStart = L.keyToISO(k);
+        if (wkStart > d.date) break;
+        var cap = n === 0 ? capThis : BUFFER * regularMin;
+        if (d.date < L.keyToISO(k, true)) {
+          /* 截止落在本周中间：按剩余天数折算，避免高估「截止前还能排多少」 */
+          var days = (new Date(d.date + 'T00:00:00Z') - new Date(wkStart + 'T00:00:00Z')) / 86400000 + 1;
+          cap = cap * Math.min(1, Math.max(0, days / 7));
+        }
+        avail += cap;
+        k = L.addWeeks(k, 1); n++;
+      }
+      var cum = 0, k2 = startKey, m = 0;
+      while (cum < needMin && m < 200) {
+        cum += m === 0 ? capThis : BUFFER * regularMin;
+        k2 = L.addWeeks(k2, 1); m++;
+      }
+      var earliest = cum >= needMin && needMin > 0 ? L.keyToISO(L.addWeeks(k2, -1), true) : (needMin === 0 ? d.date : null);
+      var short = Math.max(0, needMin - avail);
+      return {
+        id: d.id, label: d.label, date: d.date, scope: d.scope || 'official',
+        requiredIds: req, needHours: r1(needMin / 60), availableHours: r1(avail / 60),
+        shortfallHours: r1(short / 60), earliestFinish: earliest,
+        alternatives: short > 0 ? [
+          '先交最小成果：只做 ' + req.slice(0, 3).join('、') + (req.length > 3 ? ' 等必需项' : ''),
+          '把选做任务移出本周，先保证必需项',
+          '临时提高每周时间，或申请调整范围',
+          '和导师确认哪些成果可以延后'
+        ] : []
+      };
+    });
+
+    var totalLeft = tasks.filter(function (t) { return !done[t.id]; })
+      .reduce(function (s, t) { return s + t.minutes; }, 0);
+
+    return {
+      regularHours: regular,
+      thisWeek: {
+        weekKey: startKey, available: availThis, override: override !== null,
+        logged: logged, capacityMin: Math.round(capThis), capacity: r1(capThis / 60),
+        paused: availThis === 0, items: thisWeek.items
+      },
+      weeks: weeks,
+      blocked: blocked,
+      unscheduled: unscheduled,
+      nextTask: nextTask,
+      milestone: milestone,
+      deadlineReports: reports,
+      totalRemainingHours: r1(totalLeft / 60)
+    };
+  };
+
   EHW.logic = L;
 })();
