@@ -1,0 +1,271 @@
+/* =====================================================================
+   视觉刷新 v2 · 清爽文档风（独立样式层）
+   设计取向：去边框、靠留白与细分隔线组织；字号层级拉开；徽标收敛；
+   每屏一个主按钮；线性图标统一。
+   回退方式：删除 index.html 里的 <link href="styles-v2.css"> 一行即可。
+   ===================================================================== */
+
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --surface-2: #fafbfc;
+  --line: rgba(16, 24, 40, .08);
+  --line-2: rgba(16, 24, 40, .05);
+  --ink: #1a2233;
+  --ink-2: #4a5568;
+  --ink-3: #7a8599;
+  --brand-600: #2f5bea;
+  --brand-700: #2447c4;
+  --brand-50: #f2f5ff;
+  --brand-100: #e2e9ff;
+  --ok-600: #12a594;
+  --ok-50: #effaf8;
+  --ok-100: #d5f1ec;
+  --warn-600: #c98a10;
+  --warn-50: #fffaf0;
+  --warn-100: #fbeecd;
+  --risk-600: #d0483a;
+  --risk-50: #fdf3f2;
+  --risk-100: #f9dedb;
+  --radius: 14px;
+  --radius-sm: 10px;
+  --radius-lg: 20px;
+  --shadow-sm: none;
+  --shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 8px 24px rgba(16, 24, 40, .06);
+}
+
+body { font-size: 16px; line-height: 1.72; color: var(--ink); background: var(--bg); }
+h1, h2, h3, h4 { letter-spacing: -.01em; }
+h1 { font-size: 26px; }
+h2 { font-size: 21px; line-height: 1.35; }
+h3 { font-size: 16.5px; line-height: 1.45; }
+p { max-width: 74ch; }
+
+/* ---------- 导航：更沉静，激活态更明确 ---------- */
+.sidebar { background: linear-gradient(180deg, #0f1730, #131d3f 55%, #16224a); padding: 22px 14px 18px; }
+.brand { padding: 2px 8px 22px; }
+.brand-mark { border-radius: 11px; background: rgba(255, 255, 255, .1); }
+.brand-name { font-size: 15px; letter-spacing: -.01em; }
+.nav-group-label { font-size: 11px; letter-spacing: .1em; color: rgba(232, 237, 255, .42); padding: 18px 10px 6px; }
+.nav-item { padding: 10px 12px; border-radius: 10px; font-size: 14.5px; color: rgba(232, 237, 255, .78); }
+.nav-item:hover { background: rgba(255, 255, 255, .07); }
+.nav-item[aria-current="page"] { background: rgba(255, 255, 255, .14); color: #fff; font-weight: 600; }
+.nav-item .nav-badge { background: rgba(255, 255, 255, .14); font-weight: 600; }
+.sidebar-foot { border-top-color: rgba(255, 255, 255, .1); color: rgba(232, 237, 255, .62); line-height: 1.7; }
+
+/* ---------- 顶栏 ---------- */
+.topbar { background: rgba(246, 247, 249, .86); border-bottom: 1px solid var(--line-2); padding: 16px 32px; }
+.topbar-title h1 { font-size: 24px; }
+.topbar-title p { font-size: 13.5px; margin-top: 3px; }
+.stage-chip { background: var(--surface); border-color: var(--line); font-weight: 600; }
+
+/* ---------- 版心与右侧栏 ---------- */
+.content { gap: 36px; padding: 32px 32px 88px; }
+.main-col { max-width: 1120px; }
+.side-col { top: 92px; gap: 0; }
+.side-card { background: transparent; border: 0; border-top: 1px solid var(--line-2); border-radius: 0; padding: 14px 2px; }
+.side-card:first-child { border-top: 0; padding-top: 0; }
+.side-card h3 { font-size: 12px; letter-spacing: .08em; color: var(--ink-3); margin-bottom: 8px; }
+.side-card li { font-size: 13.5px; color: var(--ink-2); }
+.side-next { background: transparent; border-color: var(--line-2); }
+.side-next p { color: var(--ink-2); }
+
+/* ---------- 卡片与区块：去边框，靠留白 ---------- */
+.card { border: 1px solid var(--line); border-radius: var(--radius); padding: 22px 24px; box-shadow: none; background: var(--surface); }
+.card + .card { margin-top: 16px; }
+.card-head { margin-bottom: 14px; }
+.card-head h2, .card-head h3 { font-size: 17px; }
+.section { margin-bottom: 40px; }
+.section > h2 { font-size: 22px; margin-bottom: 6px; }
+.section > .section-sub { font-size: 14.5px; margin-bottom: 18px; }
+.grid { gap: 16px; }
+
+/* ---------- 按钮：主次分明 ---------- */
+.btn { border-radius: 10px; padding: 10px 18px; font-weight: 600; }
+.btn-sm { padding: 7px 12px; font-size: 13.5px; border-radius: 9px; }
+.btn-lg { padding: 13px 24px; font-size: 16px; border-radius: 12px; }
+.btn-primary { background: var(--brand-600); box-shadow: 0 1px 2px rgba(47, 91, 234, .25); }
+.btn-primary:hover { background: var(--brand-700); }
+.btn-secondary { background: var(--surface); border-color: var(--line); color: var(--ink); }
+.btn-secondary:hover { background: var(--surface-2); border-color: rgba(16, 24, 40, .16); color: var(--ink); }
+.btn-ghost { color: var(--ink-2); }
+.btn-ghost:hover { background: rgba(16, 24, 40, .05); color: var(--ink); }
+.seg { border-color: var(--line); border-radius: 10px; }
+.seg button[aria-pressed="true"] { background: var(--ink); }
+
+/* ---------- 徽标：降权重，只留状态色 ---------- */
+.badge { background: transparent; border-color: var(--line); color: var(--ink-2); font-weight: 600; font-size: 12.5px; padding: 2px 9px; }
+.badge-brand { background: var(--brand-50); border-color: transparent; color: var(--brand-700); }
+.badge-ok { background: var(--ok-50); border-color: transparent; color: var(--ok-700); }
+.badge-warn { background: var(--warn-50); border-color: transparent; color: var(--warn-700); }
+.badge-risk { background: var(--risk-50); border-color: transparent; color: var(--risk-700); }
+.tag { background: rgba(16, 24, 40, .045); color: var(--ink-2); border-radius: 7px; padding: 3px 9px; }
+.chip { border-color: var(--line); background: var(--surface); }
+.chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); }
+
+/* ---------- 提示条：无边框 + 左侧色条 ---------- */
+.note { border: 0; border-left: 3px solid var(--line); border-radius: 4px var(--radius-sm) var(--radius-sm) 4px; background: var(--surface-2); padding: 14px 16px; gap: 12px; }
+.note-info { background: var(--brand-50); border-left-color: var(--brand-600); }
+.note-ok { background: var(--ok-50); border-left-color: var(--ok-600); }
+.note-warn { background: var(--warn-50); border-left-color: var(--warn-600); }
+.note-risk { background: var(--risk-50); border-left-color: var(--risk-600); }
+.note-ico { width: 22px; height: 22px; display: grid; place-items: center; flex: none; margin-top: 1px; opacity: .9; }
+.ico-svg { width: 18px; height: 18px; }
+
+/* ---------- 统计块：无框，大数字 ---------- */
+.stat { border: 0; background: transparent; padding: 0; }
+.stat .stat-label { font-size: 13px; }
+.stat .stat-value { font-size: 28px; letter-spacing: -.02em; }
+.stat .stat-foot { font-size: 13px; }
+.grid-4 { gap: 20px; }
+.grid-4 > .stat { border-left: 1px solid var(--line-2); padding-left: 18px; }
+.grid-4 > .stat:first-child { border-left: 0; padding-left: 0; }
+
+/* ---------- 进度条 ---------- */
+.progress { height: 6px; background: rgba(16, 24, 40, .07); }
+.progress > span { background: var(--brand-600); }
+.progress.ok > span { background: var(--ok-600); }
+
+/* ---------- Hero：保留唯一的高饱和色块 ---------- */
+.hero, .lesson-hero { border-radius: var(--radius-lg); padding: 34px 36px; background: linear-gradient(135deg, #10193a 0%, #1c3279 55%, #2f5bea 130%); }
+.hero h2 { font-size: 30px; letter-spacing: -.02em; max-width: 20em; }
+.hero p { font-size: 16px; margin-top: 10px; }
+.hero .btn-primary { box-shadow: none; }
+.hero-meta { margin-top: 22px; gap: 26px; font-size: 13.5px; }
+.lesson-hero h2 { font-size: 26px; }
+
+/* ---------- 任务 / 重点 / 作品卡 ---------- */
+.focus-item { border-color: var(--line); border-radius: var(--radius); padding: 16px 18px; }
+.focus-num { background: var(--ink); color: #fff; border-color: transparent; border-radius: 8px; width: 26px; height: 26px; }
+.focus-item .focus-title { font-size: 16px; }
+.focus-item .focus-meta { font-size: 13.5px; margin-top: 4px; }
+
+.task { border-color: var(--line); border-radius: var(--radius-sm); padding: 15px 17px; }
+.task:hover { border-color: rgba(16, 24, 40, .16); }
+.task.is-done { background: var(--ok-50); border-color: transparent; }
+.task.is-blocked { background: var(--risk-50); border-color: transparent; }
+.task.is-progress { background: var(--warn-50); border-color: transparent; }
+.task-title { font-size: 15.5px; }
+.task-meta { font-size: 13px; gap: 10px; }
+.task-check { border-radius: 7px; border-color: rgba(16, 24, 40, .22); }
+.status-seg { border-color: var(--line); border-radius: 9px; }
+.status-seg button { padding: 5px 10px; font-size: 12.5px; }
+
+.project-card, .path-card, .week-card, .cond-card, .ladder-item, .tl-card, .glossary-card { border-color: var(--line); }
+.project-card { padding: 22px 24px; gap: 14px; }
+.project-card:hover { box-shadow: var(--shadow); border-color: transparent; }
+.pc-title { font-size: 17.5px; letter-spacing: -.01em; }
+.pc-short { font-size: 14.5px; }
+.pc-metric { background: var(--surface-2); border-color: transparent; border-radius: 10px; padding: 9px 11px; }
+.pc-reason { background: var(--brand-50); border-color: transparent; border-radius: 10px; padding: 10px 12px; }
+.path-card { border-radius: var(--radius-sm); padding: 14px; }
+.path-card.is-done { background: var(--ok-50); border-color: transparent; }
+.cond-card { border-radius: var(--radius-sm); padding: 16px 18px; }
+.cond-card.is-active { border-color: var(--brand-600); box-shadow: 0 0 0 3px var(--brand-50); }
+
+/* ---------- 学习路线 ---------- */
+.route-node { border-color: var(--line); padding: 8px 14px; font-size: 13.5px; }
+.route-node.is-current { border-color: var(--brand-600); background: var(--brand-50); }
+.route-node.is-done { background: var(--ok-50); border-color: transparent; }
+.week-head { padding: 16px 20px; }
+.week-no { background: var(--surface-2); border-color: var(--line); color: var(--ink-2); border-radius: 7px; }
+.week-card.is-current .week-head { background: var(--brand-50); border-left-color: var(--brand-600); }
+.week-body { padding: 6px 20px 20px; }
+.teach { gap: 14px; }
+.teach-block { border-color: var(--line-2); background: var(--surface-2); border-radius: var(--radius-sm); padding: 14px 16px; }
+.teach-block .tb-label { font-size: 12px; letter-spacing: .06em; color: var(--ink-3); }
+.teach-block p, .teach-block li { font-size: 14.5px; }
+.diagram .d-node { border-color: var(--line); border-radius: 9px; padding: 7px 12px; }
+
+/* ---------- 折叠面板与表格 ---------- */
+details.acc { border-color: var(--line); border-radius: var(--radius-sm); }
+details.acc > summary { padding: 15px 18px; }
+details.acc > .acc-body { border-top-color: var(--line-2); padding: 0 18px 18px; }
+.table-wrap { border-color: var(--line); border-radius: var(--radius-sm); }
+th { background: transparent; color: var(--ink-3); font-size: 12.5px; letter-spacing: .02em; border-bottom-color: var(--line); padding: 12px 14px; }
+td { padding: 13px 14px; border-bottom-color: var(--line-2); }
+td.row-head, th.row-head { background: transparent; color: var(--ink-2); }
+
+/* ---------- 项目详情 / 竞赛 / 词典 ---------- */
+.detail-block { padding: 20px 0; }
+.detail-block h3 { font-size: 17px; }
+.detail-block p, .detail-block li { font-size: 15px; }
+.db-no { background: var(--surface-2); color: var(--ink-3); }
+.fact-box { border-color: transparent; border-radius: var(--radius-sm); padding: 14px 16px; }
+.ladder-item { border-radius: var(--radius-sm); padding: 13px 16px; }
+.ladder-item.is-target { border-color: var(--brand-600); box-shadow: 0 0 0 3px var(--brand-50); }
+.tl-card { border-radius: var(--radius-sm); padding: 16px 18px; }
+.timeline::before { background: var(--line); }
+.tl-item::before { border-color: var(--brand-600); background: var(--bg); }
+.term { color: var(--brand-700); border-bottom-color: rgba(47, 91, 234, .4); }
+.glossary-card { border-radius: var(--radius-sm); padding: 18px 20px; }
+.gc-term { font-size: 17px; }
+.gc-plain { font-size: 15px; }
+
+/* ---------- 弹层 ---------- */
+.term-pop, .modal-box { border-color: var(--line); box-shadow: 0 12px 40px rgba(16, 24, 40, .14); border-radius: var(--radius); }
+.modal-box { padding: 28px 30px; border-radius: var(--radius-lg); }
+.toast { background: var(--ink); border-radius: 10px; padding: 12px 20px; }
+
+/* ---------- 评估向导 ---------- */
+.wiz-step { border-color: var(--line); border-radius: 9px; padding: 8px 10px; }
+.wiz-step.is-active { border-color: var(--brand-600); background: var(--brand-50); }
+.wiz-q { font-size: 20px; }
+.check { border-color: var(--line); border-radius: var(--radius-sm); padding: 11px 13px; }
+.check.is-on { background: var(--brand-50); border-color: var(--brand-600); }
+
+/* ---------- STM32 入口与跟做课 ---------- */
+.entry-block { border-color: var(--line); border-radius: var(--radius); padding: 18px 20px; background: var(--surface); }
+.entry-label { font-size: 12px; letter-spacing: .08em; color: var(--ink-3); }
+.entry-outcome { font-size: 17.5px; letter-spacing: -.01em; }
+.step-list li { border-color: var(--line-2); background: var(--surface-2); border-radius: var(--radius-sm); padding: 12px 14px 12px 46px; font-size: 15px; }
+.step-list li::before { background: var(--ink); color: #fff; border-color: transparent; border-radius: 7px; }
+.codebox { background: #0f1629; border-radius: var(--radius-sm); font-size: 13.5px; padding: 16px 18px; }
+.ai-entry { background: var(--surface); border-color: var(--line); }
+.ai-entry .card-head h3 { color: var(--ink); }
+
+/* ---------- 移动端 ---------- */
+@media (max-width: 900px) {
+  .content { padding: 20px 16px 100px; gap: 24px; }
+  .topbar { padding: 12px 16px; }
+  .hero, .lesson-hero { padding: 24px 20px; }
+  .hero h2 { font-size: 23px; }
+  .card { padding: 17px 18px; }
+  .section { margin-bottom: 30px; }
+  .grid-4 > .stat { border-left: 0; padding-left: 0; }
+  .side-col { border-top: 1px solid var(--line-2); padding-top: 8px; }
+}
+
+/* ---------- 紧凑数据行：替代成排徽标 ---------- */
+.data-row {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 20px;
+  margin: 14px 0 4px; padding: 13px 16px;
+  background: var(--surface-2); border-radius: var(--radius-sm);
+  font-family: var(--mono); font-size: 14.5px; color: var(--ink);
+}
+.data-row .dr-item { white-space: nowrap; }
+.data-row .dr-idx { color: var(--ink-3); margin-right: 6px; font-size: 12.5px; }
+.data-row .dr-th {
+  margin-left: auto; font-family: var(--font); font-size: 13px; font-weight: 600;
+  color: var(--warn-700); background: var(--warn-50); padding: 2px 9px; border-radius: 6px;
+}
+
+/* 步骤列表：编号 + 细分隔线，不再每步一个盒子 */
+.step-list { gap: 0; }
+.step-list li {
+  background: transparent; border: 0; border-bottom: 1px solid var(--line-2); border-radius: 0;
+  padding: 13px 4px 13px 40px; font-size: 15px; color: var(--ink-2);
+}
+.step-list li:last-child { border-bottom: 0; }
+.step-list li::before { left: 4px; top: 13px; width: 22px; height: 22px; font-size: 12px; }
+
+/* 吸顶栏会盖住锚点标题：给所有带 id 的锚点留出滚动余量 */
+[id] { scroll-margin-top: 104px; }
+
+/* 窄屏：卡片标题独占一行，避免被右侧徽标挤成竖排 */
+@media (max-width: 900px) {
+  .card-head { flex-wrap: wrap; row-gap: 8px; }
+  .card-head h2, .card-head h3 { flex: 1 1 100%; min-width: 0; }
+  .card-head .spacer { display: none; }
+  .card-head .sub { flex: 1 1 100%; }
+}

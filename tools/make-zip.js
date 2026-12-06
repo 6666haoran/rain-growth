@@ -14,7 +14,7 @@ const ROOT = '嵌入式与智能硬件成长计划';
 const OUT = path.join(DESK, ROOT + '.zip');
 
 /* 打包内容：网站本体 + 使用说明（不含 tools/，纯使用者用不到） */
-const rels = ['index.html', 'styles.css', '使用说明.txt']
+const rels = ['index.html', 'styles.css', 'styles-v2.css', '使用说明.txt']
   .concat(fs.readdirSync(path.join(WS, 'js')).sort().map(f => 'js/' + f));
 
 let CRC_TABLE = null;

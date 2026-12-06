@@ -30,7 +30,7 @@ window.EHW = window.EHW || {};
   var STATUS = {
     not_started: '未开始', in_progress: '进行中', done: '已完成', blocked: '遇到问题'
   };
-  var VERSION = 'v1.5';
+  var VERSION = 'v1.6';
   var DIFF = { beginner: '入门', intermediate: '进阶', advanced: '挑战' };
   var TASK_TYPE = { core: '核心', extend: '拓展', plus: '加练' };
 
@@ -45,8 +45,26 @@ window.EHW = window.EHW || {};
     chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
     book: '<path d="M4 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4zM20 4h-7a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h8z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>',
     link: '<path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
-    more: '<path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>'
+    more: '<path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
+    warn: '<path d="M12 4 3 20h18L12 4zM12 10v4M12 17h.01" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
+    pin: '<path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10zM12 11.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
+    compass: '<path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15.5 8.5l-2 5-5 2 2-5 5-2z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
+    bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.5.4.8 1 .8 1.6V16h5.4v-.5c0-.6.3-1.2.8-1.6A6 6 0 0 0 12 3z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
+    pause: '<path d="M9 5v14M15 5v14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
+    note: '<path d="M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
+    wrench: '<path d="M14 4a4 4 0 0 1 4 4l-8 8-4-4 8-8zM4 20l5-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
+    clip: '<path d="M20 12l-8.5 8.5a5 5 0 0 1-7-7L13 5a3.5 3.5 0 0 1 5 5l-8 8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
+    clipboard: '<path d="M9 4h6v3H9zM7 6H5v15h14V6h-2M9 12h6M9 16h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
+    arrow: '<path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
+    question: '<path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
+    ban: '<path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM5.7 5.7l12.6 12.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
+    bolt: '<path d="M13 3 5 14h6l-1 7 8-11h-6l1-7z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
+    hourglass: '<path d="M7 3h10M7 21h10M8 3v4a4 4 0 0 0 8 0V3M8 21v-4a4 4 0 0 1 8 0v4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
+    info: '<path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8h.01" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>'
   };
+  function ico(name) { return icon(name, 'ico-svg'); }
+
   function icon(name, cls) {
     return '<svg class="' + (cls || 'nav-ico') + '" viewBox="0 0 24 24" aria-hidden="true">' + ICON[name] + '</svg>';
   }
@@ -569,21 +587,21 @@ window.EHW = window.EHW || {};
     }
 
     var tasks = (w.state === 'skipped'
-      ? '<div class="note mt-12"><span class="note-ico">ℹ️</span><div>本周已按你的基础跳过。' + esc(w.note) +
+      ? '<div class="note mt-12"><span class="note-ico">' + ico('info') + '</span><div>本周已按你的基础跳过。' + esc(w.note) +
         ' 下面的任务仍然保留，想补做时可以直接勾选。</div></div>'
       : '') +
       w.tasks.map(function (t) { return renderTask(t, { showWeek: w.id + ' · ' + wk.title }); }).join('');
 
     var accept = wp.accepted
-      ? '<div class="note note-ok mt-12"><span class="note-ico">✅</span><div><strong>阶段验收已提交</strong>（' +
+      ? '<div class="note note-ok mt-12"><span class="note-ico">' + ico('check') + '</span><div><strong>阶段验收已提交</strong>（' +
         fmtDate(state.weekAccept[w.id].at) + '）：' + esc(state.weekAccept[w.id].note || '未填写说明') + '</div></div>'
-      : '<div class="note mt-12"><span class="note-ico">📋</span><div class="row" style="width:100%">' +
+      : '<div class="note mt-12"><span class="note-ico">' + ico('clipboard') + '</span><div class="row" style="width:100%">' +
         '<span>本周验收任务：' + esc(wk.acceptance) + '</span>' +
         '<button class="btn btn-secondary btn-sm" style="margin-left:auto" data-action="submit-week-accept" data-week="' + w.id + '">提交阶段验收</button>' +
         '</div></div>';
 
     return '<div class="week-body">' +
-      (w.note ? '<div class="note note-info mt-12"><span class="note-ico">🧭</span><div>' + esc(w.note) + '</div></div>' : '') +
+      (w.note ? '<div class="note note-info mt-12"><span class="note-ico">' + ico('compass') + '</span><div>' + esc(w.note) + '</div></div>' : '') +
       '<div class="teach">' + teach + '</div>' +
       '<h4 class="mt-16 mb-8" style="font-size:14.5px">本周任务</h4>' + tasks + accept +
       '</div>';
@@ -644,7 +662,7 @@ window.EHW = window.EHW || {};
           stat('本周可排', s.thisWeek.capacity + ' 小时', '预留 20% 缓冲') +
           stat('预计里程碑', s.milestone.label === '待确认' ? '待确认' : (s.milestone.date || '—'), s.milestone.reason || '必做任务完成时') +
         '</div>' +
-        (s.thisWeek.paused ? '<div class="note note-warn mt-12"><span class="note-ico">⏸</span><div>本周填了 0 小时，计划暂停；下周从当前进度继续。</div></div>' : '') +
+        (s.thisWeek.paused ? '<div class="note note-warn mt-12"><span class="note-ico">' + ico('pause') + '</span><div>本周填了 0 小时，计划暂停；下周从当前进度继续。</div></div>' : '') +
         (next
           ? '<div class="focus-item mt-16"><span class="focus-num">1</span><div class="focus-body">' +
             '<div class="focus-title">下一项：' + esc(taskTitle(next.id)) + '</div>' +
@@ -653,7 +671,7 @@ window.EHW = window.EHW || {};
               ? '<button class="btn btn-primary btn-sm" data-action="ai-open-task" data-id="' + next.id + '">继续</button>'
               : '<button class="btn btn-secondary btn-sm" data-action="go-week" data-week="' + (taskIndex[next.id] ? taskIndex[next.id].weekId : 'W01') + '">去完成</button>') +
             '</div>'
-          : '<div class="note note-ok mt-16"><span class="note-ico">✅</span><div>当前没有待排任务。</div></div>') +
+          : '<div class="note note-ok mt-16"><span class="note-ico">' + ico('check') + '</span><div>当前没有待排任务。</div></div>') +
         (s.blocked.length ? '<p class="small muted mt-12">待条件任务 ' + s.blocked.length + ' 项，原因和替代练习见专题页。</p>' : '') +
         '</div></section>';
     }
@@ -665,20 +683,18 @@ window.EHW = window.EHW || {};
         '<span class="badge badge-brand">约 ' + ft.minutes + ' 分钟</span>' +
         '<span class="badge">有电脑就能做，不需要开发板</span></div>' +
         '<p>' + esc(ft.intro) + '</p>' +
-        '<div class="row mt-12">' + ft.data.map(function (v, i) {
-          return '<span class="badge" style="font-size:15px;padding:6px 12px">第 ' + (i + 1) + ' 条：' + v + ' ℃</span>';
-        }).join('') + '<span class="badge badge-warn" style="font-size:15px;padding:6px 12px">阈值 25.0 ℃</span></div>' +
+        dataRow(ft.data, '℃', ft.threshold) +
         '<h4 class="mt-16 mb-8" style="font-size:14.5px">怎么做</h4>' +
-        '<ol class="small">' + ft.steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol>' +
+        '<ol class="step-list">' + ft.steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol>' +
         '<h4 class="mt-16 mb-8" style="font-size:14.5px">做到什么算完成</h4>' +
         '<div class="accept-list">' + ft.acceptance.map(function (a, i) {
           var on = !!warmChecks[i];
           return '<label class="accept-item' + (on ? ' done' : '') + '"><input type="checkbox" data-action="toggle-accept" data-id="WARM-01" data-index="' + i + '"' + (on ? ' checked' : '') + '><span>' + esc(a) + '</span></label>';
         }).join('') + '</div>' +
         '<div class="btn-row mt-16"><button class="btn btn-primary" data-action="toggle-task" data-id="WARM-01">标记完成</button>' +
-        '<button class="btn btn-secondary" data-action="quick-start">1 分钟快速评估</button>' +
+        '<button class="btn btn-ghost" data-action="quick-start">1 分钟快速评估</button>' +
         '<button class="btn btn-ghost" data-action="go-week" data-week="W06">拿到板子后的下一关：读真实传感器</button></div>' +
-        '<div class="note note-info mt-12"><span class="note-ico">🔗</span><div>' + esc(ft.link) + '</div></div>' +
+        '<div class="note note-info mt-12"><span class="note-ico">' + ico('link') + '</span><div>' + esc(ft.link) + '</div></div>' +
         '</div></section>';
     }
 
@@ -738,7 +754,7 @@ window.EHW = window.EHW || {};
           : '<p class="small muted">主要条件都已确认。如果实验室情况变了，随时回「我的起点」重新生成路线。</p>') +
       '</div></div></section>';
 
-    html += '<div class="note note-info"><span class="note-ico">💡</span><div><strong>阶段提醒：</strong>' +
+    html += '<div class="note note-info"><span class="note-ico">' + ico('bulb') + '</span><div><strong>阶段提醒：</strong>' +
       (p.mcuLevel === 'none' || p.mcuLevel === 'led'
         ? '当前先不要急着做 AI 模型。先让传感器数据稳定地进入单片机，再传输到电脑。'
         : '你已经有硬件基础，重点转向数据质量：记录工况、保留原始数据、做对照实验。') +
@@ -749,6 +765,15 @@ window.EHW = window.EHW || {};
   function stat(label, value, foot) {
     return '<div class="stat"><div class="stat-label">' + esc(label) + '</div>' +
       '<div class="stat-value">' + value + '</div><div class="stat-foot">' + esc(foot || '') + '</div></div>';
+  }
+
+  /* 一行紧凑数据：替代成排的徽标，适合「5 条记录 + 阈值」这类内容 */
+  function dataRow(data, unit, threshold) {
+    return '<div class="data-row">' + data.map(function (v, i) {
+      return '<span class="dr-item"><span class="dr-idx">' + (i + 1) + '</span>' + v + ' ' + esc(unit) + '</span>';
+    }).join('') +
+      (threshold !== undefined ? '<span class="dr-th">阈值 ' + threshold + ' ' + esc(unit) + '</span>' : '') +
+      '</div>';
   }
 
   /* ============ 页面：我的起点（评估向导 + 结果） ============ */
@@ -861,10 +886,10 @@ window.EHW = window.EHW || {};
         '<span class="badge">当前阶段：' + esc(progress.phase.name) + '</span>' +
         '<span class="badge">每周 ' + p.weeklyHours + ' 小时 · ' + esc(alloc.label) + '</span></div>' +
         (state.quickAssessed
-          ? '<div class="note note-info mb-12"><span class="note-ico">⚡</span><div><strong>这是快速版路线。</strong>按你的 3 个回答生成，实验室条件、兴趣方向和目标还没有问。' +
+          ? '<div class="note note-info mb-12"><span class="note-ico">' + ico('bolt') + '</span><div><strong>这是快速版路线。</strong>按你的 3 个回答生成，实验室条件、兴趣方向和目标还没有问。' +
             '<button class="btn btn-secondary btn-sm mt-8" data-action="quick-to-full">细化路线（完整评估，约 2 分钟）</button></div></div>'
           : '') +
-        '<div class="note note-info"><span class="note-ico">🧭</span><div><strong>推荐原因：</strong>' + esc(route.reasonText) + '</div></div>' +
+        '<div class="note note-info"><span class="note-ico">' + ico('compass') + '</span><div><strong>推荐原因：</strong>' + esc(route.reasonText) + '</div></div>' +
         '<div class="grid grid-2 mt-16">' +
           '<div><h4 class="mb-8" style="font-size:14.5px">本阶段学习重点</h4><ul class="small">' +
             route.focus.map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') + '</ul></div>' +
@@ -1032,7 +1057,7 @@ window.EHW = window.EHW || {};
     /* 板卡确认 */
     html += '<section class="section mt-24" id="lessonBoard"><h2>先确认你的板卡</h2>' +
       '<div class="card"><ul class="small">' + L1.boardCheck.map(function (b) { return '<li>' + esc(b) + '</li>'; }).join('') + '</ul>' +
-      '<div class="note note-info mt-12"><span class="note-ico">🧭</span><div>型号不确定？看板子上的芯片丝印，或问实验室学长。型号只影响建工程时选什么芯片，不影响本课做法。</div></div></div></section>';
+      '<div class="note note-info mt-12"><span class="note-ico">' + ico('compass') + '</span><div>型号不确定？看板子上的芯片丝印，或问实验室学长。型号只影响建工程时选什么芯片，不影响本课做法。</div></div></div></section>';
 
     /* 可选跟学视频 */
     html += '<section class="section"><h2>可选跟学视频</h2>' +
@@ -1080,7 +1105,7 @@ window.EHW = window.EHW || {};
     html += '<section class="section" id="lessonAccept"><h2>完成标准</h2>' +
       '<p class="section-sub">勾选表示已自测通过；这些任务和「学习路线」里是同一批，进度自动同步。</p>' +
       '<div class="card">' + tasks.map(function (t) { return renderTask(t, { showWeek: id }); }).join('') +
-      '<div class="note note-ok mt-12"><span class="note-ico">✅</span><div><strong>加一条：</strong>' + esc(L1.extraAcceptance) + '</div></div>' +
+      '<div class="note note-ok mt-12"><span class="note-ico">' + ico('check') + '</span><div><strong>加一条：</strong>' + esc(L1.extraAcceptance) + '</div></div>' +
       '<div class="btn-row mt-16"><button class="btn btn-primary" data-action="submit-week-accept" data-week="' + id + '">提交本课阶段验收</button>' +
       (L1.nextLesson
         ? '<button class="btn btn-secondary" data-action="open-lesson" data-lesson="' + L1.nextLesson + '">下一课：' + esc(EHW.lessons[L1.nextLesson].title) + '</button>'
@@ -1090,7 +1115,7 @@ window.EHW = window.EHW || {};
         : '') +
       '</div></div></section>';
 
-    html += '<div class="note note-info"><span class="note-ico">➡️</span><div>' + esc(L1.nextHint) + '</div></div>';
+    html += '<div class="note note-info"><span class="note-ico">' + ico('arrow') + '</span><div>' + esc(L1.nextHint) + '</div></div>';
 
     /* 选修实验入口（批次 3） */
     if (id === 'W08' && EHW.electives && EHW.electives.length) {
@@ -1131,7 +1156,7 @@ window.EHW = window.EHW || {};
 
     html += '<section class="section mt-24" id="elSteps"><h2>跟做步骤</h2>' +
       '<div class="card"><ol class="step-list">' + e.steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol>' +
-      (e.note ? '<div class="note note-info mt-12"><span class="note-ico">💡</span><div>' + esc(e.note) + '</div></div>' : '') +
+      (e.note ? '<div class="note note-info mt-12"><span class="note-ico">' + ico('bulb') + '</span><div>' + esc(e.note) + '</div></div>' : '') +
       '</div></section>';
 
     html += '<section class="section"><h2>预期现象</h2><div class="card"><p>' + esc(e.expected) + '</p>' +
@@ -1232,7 +1257,7 @@ window.EHW = window.EHW || {};
         '<input type="number" min="0" step="any" data-action="ai-regular-hours" value="' + esc(state.ai.regularHours || state.profile.weeklyHours) + '"></label>' +
         '<span class="small muted">当前方向：' + esc(mainName) + '</span>' +
       '</div>' +
-      (s.thisWeek.paused ? '<div class="note note-warn mt-12"><span class="note-ico">⏸</span><div>本周填了 0 小时，计划暂停；下周从当前进度继续。</div></div>' : '') +
+      (s.thisWeek.paused ? '<div class="note note-warn mt-12"><span class="note-ico">' + ico('pause') + '</span><div>本周填了 0 小时，计划暂停；下周从当前进度继续。</div></div>' : '') +
       (next
         ? '<div class="focus-item mt-16"><span class="focus-num">1</span><div class="focus-body">' +
           '<div class="focus-title">下一项：' + esc(taskTitle(next.id)) + '</div>' +
@@ -1241,7 +1266,7 @@ window.EHW = window.EHW || {};
             ? '<button class="btn btn-primary btn-sm" data-action="ai-open-task" data-id="' + next.id + '">继续</button>'
             : '<button class="btn btn-secondary btn-sm" data-action="go-week" data-week="' + (taskIndex[next.id] ? taskIndex[next.id].weekId : 'W01') + '">去完成</button>') +
           '</div>'
-        : '<div class="note note-ok mt-16"><span class="note-ico">✅</span><div>当前没有待排任务。可以提高每周时间，或在下面增加路线。</div></div>') +
+        : '<div class="note note-ok mt-16"><span class="note-ico">' + ico('check') + '</span><div>当前没有待排任务。可以提高每周时间，或在下面增加路线。</div></div>') +
       (s.thisWeek.items.length
         ? '<h4 class="mt-16 mb-8" style="font-size:14.5px">本周排入的任务</h4><ul class="small">' +
           s.thisWeek.items.map(function (it) {
@@ -1317,7 +1342,7 @@ window.EHW = window.EHW || {};
         '<div class="card"><p class="small">' + esc(w.goal) + '</p>' +
         '<ol class="small mt-8">' + w.steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol>' +
         '<p class="small mt-12"><span class="muted">硬件：</span>' + esc(w.hardware) + '</p>' +
-        '<div class="note note-warn mt-8"><span class="note-ico">⚠️</span><div>' + esc(w.caution) + '</div></div>' +
+        '<div class="note note-warn mt-8"><span class="note-ico">' + ico('warn') + '</span><div>' + esc(w.caution) + '</div></div>' +
         '<button class="btn btn-secondary btn-sm mt-12" data-action="ai-open-task" data-id="AI-D-01">从「' + esc(taskTitle('AI-D-01')) + '」开始</button></div></section>';
     }
     return html;
@@ -1332,7 +1357,7 @@ window.EHW = window.EHW || {};
         '<span class="sub">研究问题：' + esc(d.question) + '</span></div>' +
         '<ol class="small">' + d.steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol>' +
         '<p class="small mt-12"><span class="muted">留档：</span>' + esc(d.evidence) + '</p>' +
-        '<div class="note note-warn mt-8"><span class="note-ico">📌</span><div>' + esc(d.caution) + '</div></div>' +
+        '<div class="note note-warn mt-8"><span class="note-ico">' + ico('pin') + '</span><div>' + esc(d.caution) + '</div></div>' +
         '<div class="btn-row mt-12"><button class="btn btn-secondary btn-sm" data-action="ai-open-task" data-id="AI-EX-03">从「' + esc(taskTitle('AI-EX-03')) + '」开始</button></div>' +
         '</div></section>';
     }
@@ -1380,7 +1405,7 @@ window.EHW = window.EHW || {};
     return '<h4 class="mt-16 mb-8" style="font-size:14.5px">时间缺口</h4>' +
       sched.deadlineReports.map(function (rep) {
         var ok = rep.shortfallHours <= 0;
-        return '<div class="note ' + (ok ? 'note-ok' : 'note-risk') + ' mb-8"><span class="note-ico">' + (ok ? '✅' : '⚠️') + '</span><div>' +
+        return '<div class="note ' + (ok ? 'note-ok' : 'note-risk') + ' mb-8"><span class="note-ico">' + ico(ok ? 'check' : 'warn') + '</span><div>' +
           '<strong>' + esc(rep.label) + '（' + esc(rep.date) + '）</strong>：必需 ' + rep.needHours + ' 小时，截止前可排 ' + rep.availableHours + ' 小时。' +
           (ok ? '时间够用。' : '缺约 ' + rep.shortfallHours + ' 小时，最早预计完成 ' + (rep.earliestFinish || '待确认') + '。') +
           (rep.alternatives.length ? '<ul class="small mt-8">' + rep.alternatives.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul>' : '') +
@@ -1463,16 +1488,14 @@ window.EHW = window.EHW || {};
       '</div></section>';
 
     if (!condOk) {
-      html += '<div class="note note-warn mt-16"><span class="note-ico">⏳</span><div><strong>这项任务还缺条件：' + esc(L.condName(t.cond)) + '。</strong>' +
+      html += '<div class="note note-warn mt-16"><span class="note-ico">' + ico('hourglass') + '</span><div><strong>这项任务还缺条件：' + esc(L.condName(t.cond)) + '。</strong>' +
         '可以先做替代练习，或在「计算机与 AI 实践 → 能力检查」里更新你的条件。</div></div>';
     }
 
     html += '<section class="section mt-24" id="aiTaskSteps"><h2>跟做</h2>' +
       '<div class="card">' +
       (t.brief ? '<p class="mb-12">' + esc(t.brief) + '</p>' : '') +
-      (t.data ? '<div class="row mb-12">' + t.data.map(function (v, i) {
-        return '<span class="badge" style="font-size:15px;padding:6px 12px">第 ' + (i + 1) + ' 条：' + v + ' ' + esc(t.unit || '') + '</span>';
-      }).join('') + (t.threshold !== undefined ? '<span class="badge badge-warn" style="font-size:15px;padding:6px 12px">阈值 ' + t.threshold + ' ' + esc(t.unit || '') + '</span>' : '') + '</div>' : '') +
+      (t.data ? dataRow(t.data, t.unit || '', t.threshold) : '') +
       '<ol class="step-list">' + (t.steps || []).map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol>' +
       '</div></section>';
 
@@ -1500,7 +1523,7 @@ window.EHW = window.EHW || {};
     html += '<section class="section" id="aiTaskAccept"><h2>验收</h2>' +
       '<p class="section-sub">勾选表示已自测通过；状态和「我的进度」是同一份。</p>' +
       '<div class="card">' + renderTask(taskLike, { forceOpen: true }) +
-      (t.evidenceHint ? '<div class="note note-info mt-12"><span class="note-ico">📎</span><div>' + esc(t.evidenceHint) + '</div></div>' : '') +
+      (t.evidenceHint ? '<div class="note note-info mt-12"><span class="note-ico">' + ico('clip') + '</span><div>' + esc(t.evidenceHint) + '</div></div>' : '') +
       '<h4 class="mt-16 mb-8" style="font-size:14.5px">成果材料</h4>' +
       (ev.length ? '<ul class="small">' + ev.map(function (e) {
         return '<li>' + esc(e.note || '') + (e.link ? ' <a href="' + esc(e.link) + '" target="_blank" rel="noopener noreferrer">打开链接 ↗</a>' : '') +
@@ -1570,7 +1593,7 @@ window.EHW = window.EHW || {};
       branch.steps.map(function (s, i) {
         return '<tr><td class="mono">' + (i + 1) + '</td><td>' + esc(s.name) + '</td><td>' + esc(s.task) + '</td></tr>';
       }).join('') + '</tbody></table></div></div></details>' +
-      '<div class="note note-warn mt-12"><span class="note-ico">⚠️</span><div>' + esc(branch.note) + '</div></div>' +
+      '<div class="note note-warn mt-12"><span class="note-ico">' + ico('warn') + '</span><div>' + esc(branch.note) + '</div></div>' +
       '</div></section>';
 
     html += '<section class="section"><div class="card-head"><h2>周计划</h2>' +
@@ -1744,7 +1767,7 @@ window.EHW = window.EHW || {};
       '</div>' +
       '<p class="small mt-12"><span class="muted">为什么是「' + esc(p.difficulty) + '」难度：</span>' + esc(p.difficultyWhy) + '</p>' +
       '<div class="pc-reason mt-12"><strong>当前推荐理由：</strong>' + ev.reasons.map(esc).join(' ') + '</div>' +
-      (ev.uncertainties.length ? '<div class="note note-warn mt-12"><span class="note-ico">❓</span><div><strong>不确定项：</strong>' + ev.uncertainties.map(esc).join(' ') + '</div></div>' : '') +
+      (ev.uncertainties.length ? '<div class="note note-warn mt-12"><span class="note-ico">' + ico('question') + '</span><div><strong>不确定项：</strong>' + ev.uncertainties.map(esc).join(' ') + '</div></div>' : '') +
       '</div>';
 
     var sections = [
@@ -1786,7 +1809,7 @@ window.EHW = window.EHW || {};
         '<div class="fact-box fact-assume"><h4>待验证假设</h4><ul>' + p.assumptions.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' +
         '<div class="fact-box fact-risk"><h4>风险与边界</h4><ul>' + p.risks.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' +
       '</div>' +
-      '<div class="note note-risk mt-12"><span class="note-ico">⛔</span><div><strong>不建议现在做：</strong>' + p.notNow.map(esc).join('；') + '</div></div>' +
+      '<div class="note note-risk mt-12"><span class="note-ico">' + ico('ban') + '</span><div><strong>不建议现在做：</strong>' + p.notNow.map(esc).join('；') + '</div></div>' +
       '</div>';
 
     html += renderGateEvaluator(p);
@@ -1825,7 +1848,7 @@ window.EHW = window.EHW || {};
           '<input type="checkbox" data-action="gate-check" data-dim="' + esc(g.dim) + '"' + (on ? ' checked' : '') + '>' +
           '<span class="check-main"><strong>' + esc(g.dim) + '</strong><span class="check-sub">' + esc(g.target) + '</span></span></label>';
       }).join('') + '</div>' +
-      '<div class="note ' + verdict.tone + ' mt-16"><span class="note-ico">📊</span><div><strong>已满足 ' + met.length + ' / ' + gates.length + ' 项。</strong> ' + esc(verdict.text) + '</div></div>' +
+      '<div class="note ' + verdict.tone + ' mt-16"><span class="note-ico">' + ico('chart') + '</span><div><strong>已满足 ' + met.length + ' / ' + gates.length + ' 项。</strong> ' + esc(verdict.text) + '</div></div>' +
       '<p class="small muted mt-8">勾选大量任务不等于证据充分。决策必须基于可重复的验收结果。</p></div>';
   }
 
@@ -1896,7 +1919,7 @@ window.EHW = window.EHW || {};
           '<p class="small"><span class="muted">校内截止：</span>' + esc(c.schoolDeadline) + '</p>' +
           '<p class="small"><span class="muted">对应路线：</span>路线 ' + esc(c.route) + '</p>' +
           '<div class="small mt-8"><span class="muted">现在能做的准备：</span>' + c.prep.map(esc).join('、') + '</div>' +
-          (c.note ? '<div class="note note-info mt-8" style="padding:8px 12px"><span class="note-ico">📌</span><div class="tiny">' + esc(c.note) + '</div></div>' : '') +
+          (c.note ? '<div class="note note-info mt-8" style="padding:8px 12px"><span class="note-ico">' + ico('pin') + '</span><div class="tiny">' + esc(c.note) + '</div></div>' : '') +
           '<div class="row mt-12"><span class="tiny muted">核验 ' + esc(c.verified) + '</span>' +
           '<a class="btn btn-secondary btn-sm" style="margin-left:auto" href="' + esc(c.official) + '" target="_blank" rel="noopener noreferrer">查看原文 ↗</a></div>' +
           '</article>';
@@ -1951,7 +1974,7 @@ window.EHW = window.EHW || {};
     var recs = state.contest.trainings;
     return '<section class="section"><div class="card"><div class="card-head"><h2>' + esc(c.name) + '</h2></div>' +
       '<p>' + esc(c.summary) + '</p>' +
-      '<div class="note note-warn mt-12"><span class="note-ico">📌</span><div>' + esc(c.note) + '</div></div></div></section>' +
+      '<div class="note note-warn mt-12"><span class="note-ico">' + ico('pin') + '</span><div>' + esc(c.note) + '</div></div></div></section>' +
       '<section class="section"><div class="card"><div class="card-head"><h3>模块训练进度</h3>' +
       '<span class="sub">0 = 未开始，1 = 了解，2 = 能做题，3 = 限时完成</span></div>' +
       '<div class="table-wrap"><table><thead><tr><th>训练模块</th><th>当前水平</th><th>说明</th></tr></thead><tbody>' +
@@ -2002,7 +2025,7 @@ window.EHW = window.EHW || {};
     return '<section class="section"><div class="card"><div class="card-head"><h2>' + esc(c.name) + '</h2></div>' +
       '<p>' + esc(c.summary) + '</p>' +
       '<div class="mt-12">' + c.prepare.map(function (x) { return '<span class="tag">' + esc(x) + '</span>'; }).join('') + '</div>' +
-      '<div class="note note-info mt-12"><span class="note-ico">🧾</span><div>访谈、竞品和成本数据必须来自真实记录，不要生成虚构内容。</div></div></div></section>' +
+      '<div class="note note-info mt-12"><span class="note-ico">' + ico('note') + '</span><div>访谈、竞品和成本数据必须来自真实记录，不要生成虚构内容。</div></div></div></section>' +
       kinds.map(function (k) {
         var list = state.contest[k.kind] || [];
         var editing = state.ui.editing && state.ui.editing.kind === k.kind ? state.ui.editing : null;
@@ -2038,10 +2061,10 @@ window.EHW = window.EHW || {};
         return '<label class="check' + (on ? ' is-on' : '') + '"><input type="checkbox" data-action="toggle-check" data-store="maturity" data-key="' + e.id + '"' + (on ? ' checked' : '') + '>' +
           '<span class="check-main"><strong>' + EHW.maturityLevels[e.level].level + '</strong> ' + esc(e.text) + '</span></label>';
       }).join('') + '</div>' +
-      '<div class="note note-info mt-16"><span class="note-ico">📊</span><div><strong>当前：' +
+      '<div class="note note-info mt-16"><span class="note-ico">' + ico('chart') + '</span><div><strong>当前：' +
       (reached >= 0 ? EHW.maturityLevels[reached].level + ' ' + esc(EHW.maturityLevels[reached].name) : '尚未达到 L0') + '</strong>' +
       (next ? '。下一级需要：' + esc(next.level + ' ' + next.name + '（' + next.evidence + '）') : '。') + '</div></div>' +
-      '<div class="note note-warn mt-12"><span class="note-ico">⚠️</span><div>' + esc(EHW.maturityDisclaimer) + '</div></div></div></section>' +
+      '<div class="note note-warn mt-12"><span class="note-ico">' + ico('warn') + '</span><div>' + esc(EHW.maturityDisclaimer) + '</div></div></div></section>' +
       '<section class="section"><h2>成熟度阶梯</h2><div class="ladder">' +
       EHW.maturityLevels.map(function (lv, i) {
         return '<div class="ladder-item' + (i <= reached ? ' is-reached' : '') + (i === reached + 1 ? ' is-target' : '') + '">' +
@@ -2056,7 +2079,7 @@ window.EHW = window.EHW || {};
     var curIdx = stages.indexOf(state.milestone.stage);
     var html = '<section class="section"><div class="card"><div class="card-head"><h2>两年总路线</h2>' +
       '<span class="sub">第一年验证成果，第二年冲击竞赛</span></div>' +
-      '<div class="note note-info"><span class="note-ico">🧭</span><div>第一年 Q1 基础与查新 → Q2 最小硬件 → Q3 算法与对照实验 → Q4 独立验证 → 项目评审 → 第二年深化 / 调整 / 转向。</div></div>' +
+      '<div class="note note-info"><span class="note-ico">' + ico('compass') + '</span><div>第一年 Q1 基础与查新 → Q2 最小硬件 → Q3 算法与对照实验 → Q4 独立验证 → 项目评审 → 第二年深化 / 调整 / 转向。</div></div>' +
       '<div class="row mt-12"><span class="small muted">设置当前项目阶段：</span>' +
       stages.map(function (s, i) {
         var label = i < 4 ? '第一年 ' + s : '第二年 Q' + (i - 3);
@@ -2083,14 +2106,14 @@ window.EHW = window.EHW || {};
         var cls = d.tone === 'ok' ? 'fact-known' : d.tone === 'warn' ? 'fact-assume' : 'fact-risk';
         return '<div class="fact-box ' + cls + '"><h4>' + esc(d.name) + '</h4><p class="small">' + esc(d.criteria) + '</p></div>';
       }).join('') + '</div>' +
-      '<div class="note note-risk mt-12"><span class="note-ico">⚠️</span><div>网站不能因为你勾选了大量任务就默认建议继续。决策必须基于验收证据。</div></div></div></section>';
+      '<div class="note note-risk mt-12"><span class="note-ico">' + ico('warn') + '</span><div>网站不能因为你勾选了大量任务就默认建议继续。决策必须基于验收证据。</div></div></div></section>';
 
     html += '<section class="section"><h2>第二年四个阶段</h2><div class="timeline">' +
       T.year2.map(function (q) {
         return '<div class="tl-item"><div class="tl-card"><h4><span class="tl-q">' + q.q + '</span>' + esc(q.name) + '</h4>' +
           '<p class="small mt-8">' + esc(q.detail) + '</p></div></div>';
       }).join('') + '</div>' +
-      '<div class="note note-warn mt-12"><span class="note-ico">📌</span><div>' + esc(T.noPromise) + '</div></div></section>';
+      '<div class="note note-warn mt-12"><span class="note-ico">' + ico('pin') + '</span><div>' + esc(T.noPromise) + '</div></div></section>';
     return html;
   }
 
@@ -2132,7 +2155,7 @@ window.EHW = window.EHW || {};
       }).join('') + '</tbody></table></div>' +
       '<div class="btn-row mt-16"><button class="btn btn-primary" data-action="save-lab">保存并更新路线</button>' +
       '<span class="small muted">保存后会根据已确认的平台替换硬件分支。</span></div>' +
-      '<div class="note note-warn mt-12"><span class="note-ico">⚠️</span><div>安全培训未完成前不要操作设备；电流测量和电力电子实验必须经过指导人员审核。</div></div>' +
+      '<div class="note note-warn mt-12"><span class="note-ico">' + ico('warn') + '</span><div>安全培训未完成前不要操作设备；电流测量和电力电子实验必须经过指导人员审核。</div></div>' +
       '</div></section>';
     return html;
   };
@@ -2155,7 +2178,7 @@ window.EHW = window.EHW || {};
       stat('当前项目阶段', msProject ? '项目 ' + msProject.id : '未选择', stageName(ms.stage)) +
       stat('本周投入', weekHours + ' 小时', '连续记录 ' + streak + ' 周') +
       '</div>' +
-      '<div class="note note-warn mt-12"><span class="note-ico">🔧</span><div>待解决问题：<strong>' + progress.blocked + ' 项</strong>。' +
+      '<div class="note note-warn mt-12"><span class="note-ico">' + ico('wrench') + '</span><div>待解决问题：<strong>' + progress.blocked + ' 项</strong>。' +
       (progress.blocked ? '在任务详情里写清原因，路线调整时用得上。' : '目前没有阻塞任务。') + '</div></div></section>';
 
     /* 任务总览 */
@@ -2254,7 +2277,7 @@ window.EHW = window.EHW || {};
         '<button class="btn btn-danger" data-action="clear-data">清空本地数据</button>' +
       '</div>' +
       '<input type="file" id="importFile" accept="application/json,.json" hidden>' +
-      (S.storageAvailable() ? '' : '<div class="note note-risk mt-12"><span class="note-ico">⚠️</span><div>当前浏览器无法使用本地存储，刷新页面后进度会丢失。请及时导出备份。</div></div>') +
+      (S.storageAvailable() ? '' : '<div class="note note-risk mt-12"><span class="note-ico">' + ico('warn') + '</span><div>当前浏览器无法使用本地存储，刷新页面后进度会丢失。请及时导出备份。</div></div>') +
       '</div></section>';
     return html;
   };
@@ -2372,14 +2395,14 @@ window.EHW = window.EHW || {};
             '<span class="badge badge-brand">' + esc(it.stage) + '</span></div>' +
             '<div class="strong">' + esc(it.name) + '</div>' +
             '<p class="small mt-8">' + esc(it.use) + '</p>' +
-            (it.note ? '<div class="note note-info mt-8" style="padding:8px 12px"><span class="note-ico">📌</span><div class="tiny">' + esc(it.note) + '</div></div>' : '') +
+            (it.note ? '<div class="note note-info mt-8" style="padding:8px 12px"><span class="note-ico">' + ico('pin') + '</span><div class="tiny">' + esc(it.note) + '</div></div>' : '') +
             '<div class="row mt-12"><span class="tiny muted">最近核对：' + esc(it.checked) + '</span>' +
             (it.url ? '<a class="btn btn-secondary btn-sm" style="margin-left:auto" href="' + esc(it.url) + '" target="_blank" rel="noopener noreferrer">打开链接 ↗</a>'
               : '<span class="tiny muted" style="margin-left:auto">无固定链接，按实验室实际工具选择</span>') +
             '</div></article>';
         }).join('') + '</div></section>';
     }).join('') +
-    '<div class="note note-info"><span class="note-ico">🔗</span><div>外部链接在新窗口打开。外部资源不可用时，本页其余内容仍可阅读。</div></div>';
+    '<div class="note note-info"><span class="note-ico">' + ico('link') + '</span><div>外部链接在新窗口打开。外部资源不可用时，本页其余内容仍可阅读。</div></div>';
   };
 
   /* ============ 弹窗 / 浮层 ============ */
@@ -3023,7 +3046,7 @@ window.EHW = window.EHW || {};
           return '<button data-action="set-hours" data-hours="' + h + '" aria-pressed="' + (Number(p.weeklyHours) === h) + '">' + h + ' 小时</button>';
         }).join('') + '</div></div>' +
         '<div class="small muted">版本：' + VERSION + '　基础：' + esc(route.levelText) + '　平台分支：' + esc(EHW.branches[route.branch.id].name) + '</div>' +
-        '<div class="note note-warn"><span class="note-ico">⚠️</span><div>清除浏览器数据、换浏览器或使用隐私模式可能导致进度丢失，请定期导出备份。</div></div>' +
+        '<div class="note note-warn"><span class="note-ico">' + ico('warn') + '</span><div>清除浏览器数据、换浏览器或使用隐私模式可能导致进度丢失，请定期导出备份。</div></div>' +
         '<div class="btn-row">' +
           '<button class="btn btn-secondary btn-sm" data-action="export-data">导出备份</button>' +
           '<button class="btn btn-secondary btn-sm" data-action="import-data">导入备份</button>' +
