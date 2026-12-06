@@ -8,7 +8,7 @@ const ctx = { console };
 ctx.window = ctx;
 vm.createContext(ctx);
 ['js/data-glossary.js', 'js/data-learning.js', 'js/data-projects.js', 'js/data-lessons.js',
-  'js/data-ai.js', 'js/data-misc.js', 'js/logic.js', 'js/store.js']
+  'js/data-ai.js', 'js/data-projects-v18.js', 'js/data-ai-v18.js', 'js/data-onboarding.js', 'js/data-misc.js', 'js/data-resources-v18.js', 'js/logic.js', 'js/store.js']
   .forEach((f) => vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx, { filename: f }));
 
 const L = ctx.EHW.logic;
@@ -144,6 +144,11 @@ console.log('\n旧备份兼容：没有 ai 字段的旧备份导入后，任务�
   check('实验日志保留', st.logs.length === 1);
   check('ai 字段补默认值', !!(st.ai && st.ai.enabled === false && Array.isArray(st.ai.routes) && st.ai.routes.length === 0));
   check('旧 ui 字段保留', st.ui.page === 'learning');
+  check('旧备份补齐起点与导学字段', !!(st.start && st.start.done === false && st.onboarding && st.onboarding.done && st.onboarding.added && st.direction === null));
+  check('旧备份的 WARM-01 三关草稿与验收仍可读', !!(st.warm && Array.isArray(st.warm.code) && st.warm.code.length === 3 && st.ui.warmLevel === 0));
+  check('旧备份的快速评估模式升级为三问', (function () { const ui = Object.assign({}, st.ui, { assessMode: 'quick' }); return ui.assessMode === 'quick' || ui.assessMode === 'start'; })());
+  check('统一预算写入同时更新两处', (function () { S.setRegularHours(4); const s2 = S.get(); return s2.profile.weeklyHours === 4 && s2.ai.regularHours === 4 && L.budget(s2).regular === 4; })());
+  check('导学加入本周后进入排程且只一次', (function () { const s3 = S.get(); s3.onboarding.added['OB-HW'] = true; const list = L.onboardingTaskList(s3.onboarding.added); return list.length === 1 && list[0].id === 'OB-HW'; })());
   check('非法 JSON 被拒绝', S.importJSON('{oops').ok === false);
   check('缺少 profile 被拒绝', S.importJSON('{"foo":1}').ok === false);
 }

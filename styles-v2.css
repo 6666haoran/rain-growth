@@ -275,3 +275,17 @@ td.row-head, th.row-head { background: transparent; color: var(--ink-2); }
 .sim { border-radius: var(--radius-sm); padding: 18px; background: var(--surface-2); border-color: var(--line); }
 .sim-err { border-radius: 4px var(--radius-sm) var(--radius-sm) 4px; }
 .warm-guide p { color: var(--ink-2); }
+
+/* ---------- v1.8：方向卡 / 导学 / 当前任务（贴合清爽文档风） ---------- */
+.dir-card { border-radius: var(--radius); padding: 22px 24px; gap: 12px; }
+.dir-card.is-current { box-shadow: 0 0 0 3px var(--brand-50); border-color: var(--brand-600); }
+.dir-head h3 { font-size: 18px; letter-spacing: -.01em; }
+.dir-sample { border-left-color: var(--brand-100); color: var(--ink-2); }
+.dir-meta { font-size: 13px; }
+.card-focus { border-color: var(--brand-600); box-shadow: 0 0 0 3px var(--brand-50); }
+.ct-title { font-size: 20px; letter-spacing: -.01em; }
+.ct-label { background: rgba(16, 24, 40, .045); color: var(--ink-3); }
+.ob-source, .ob-result { background: var(--surface-2); border-radius: var(--radius-sm); }
+.ob-answer { border-left-color: var(--brand-600); }
+.check.is-right { background: var(--ok-50); border-color: var(--ok-600); }
+.check.is-wrong { background: var(--warn-50); border-color: var(--warn-600); }

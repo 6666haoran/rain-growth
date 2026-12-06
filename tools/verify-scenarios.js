@@ -7,7 +7,7 @@ const vm = require('vm');
 const ctx = { console };
 ctx.window = ctx;
 vm.createContext(ctx);
-['js/data-glossary.js', 'js/data-learning.js', 'js/data-projects.js', 'js/data-misc.js', 'js/logic.js']
+['js/data-glossary.js', 'js/data-learning.js', 'js/data-projects.js', 'js/data-projects-v18.js', 'js/data-ai-v18.js', 'js/data-onboarding.js', 'js/data-misc.js', 'js/data-resources-v18.js', 'js/logic.js']
   .forEach((f) => vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx, { filename: f }));
 
 const EHW = ctx.EHW;

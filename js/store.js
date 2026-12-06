@@ -35,6 +35,10 @@ window.EHW = window.EHW || {};
         trials: []
       },
       milestone: { projectId: '', stage: 'Q1' },
+      /* 起点三问与方向（v1.8 §2–§3）。导学记录单独保存，不计入编程 / 实物 / 模型能力统计 */
+      direction: null,
+      start: { want: null, code: null, hours: null, device: null, done: false },
+      onboarding: { done: {}, answers: {}, added: {} },
       /* 计算机与 AI 实践专题（改版设计 §8：保留现有本地键，历史任务 ID 与旧备份照常读取） */
       ai: {
         enabled: false,
@@ -51,9 +55,10 @@ window.EHW = window.EHW || {};
         deadlines: [],
         evidence: {}
       },
-      /* 首项任务 WARM-01：三关里用户写的代码（改错后刷新也不丢） */
+      /* 首项任务 WARM-01：三关里用户写的代码（改错后刷新也不丢）；模拟器课程沿用同一份草稿 */
       warm: { code: ['', '', ''] },
-      ui: { page: 'dashboard', hoursView: null, branchView: null, detailId: 'A', filters: {}, warmLevel: 0 }
+      ui: { page: 'dashboard', hoursView: null, branchView: null, detailId: 'A', filters: {}, warmLevel: 0,
+        onboardId: 'OB-HW', simId: 'SIM-1', startStep: 0, from: null }
     };
   }
 
@@ -120,6 +125,15 @@ window.EHW = window.EHW || {};
       s.ai = Object.assign({}, s.ai, { regularHours: null, weekOverride: {} });
       store.save();
       return s;
+    },
+    /* 常规每周预算：通用入口与 AI 专题入口写同一份有效值（§6 S5） */
+    setRegularHours: function (h) {
+      var s = store.get();
+      var v = Math.max(0, Number(h) || 0);
+      s.profile.weeklyHours = v;
+      s.ai.regularHours = v;
+      store.save();
+      return v;
     },
     exportJSON: function () {
       return JSON.stringify(store.get(), null, 2);

@@ -340,8 +340,8 @@ window.EHW = window.EHW || {};
       branchReason: L.branchReason(p, branch.id),
       weeks: weeks,
       recommendations: recs,
-      allocation: EHW.timeAllocation[hours],
-      hoursRule: EHW.hoursRule[hours],
+      allocation: L.allocationFor(hours),
+      hoursRule: L.hoursRuleFor(hours),
       pending: L.pendingItems(p, options.labConditions),
       reasonText: reasonText
     };
@@ -774,6 +774,132 @@ window.EHW = window.EHW || {};
     if (stack.length) return err(lines.length, 'repeat 的「{」还缺少一个配对的「}」——每个 { 都要有一个 } 收尾。');
     if (!prog.length) return err(0, '程序是空的——至少写一条命令再运行。');
     return { ok: true, prog: prog };
+  };
+
+  /* 每周时间分配：6 / 8 / 10 用既有方案；2 / 4 / 自填按比例缩放，且任何模式都保留复盘 */
+  L.allocationFor = function (hours) {
+    var h = Number(hours) || 6;
+    if (EHW.timeAllocation[h]) return EHW.timeAllocation[h];
+    var base = EHW.timeAllocation[8];
+    var k = h / 8;
+    var items = base.items.map(function (i) {
+      return { name: i.name, h: Math.max(0.5, Math.round(i.h * k * 2) / 2) };
+    });
+    return { label: h < 6 ? '精简路线' : (h > 10 ? '加强路线' : '标准路线'), items: items };
+  };
+
+  L.hoursRuleFor = function (hours) {
+    var h = Number(hours) || 6;
+    if (EHW.hoursRule[h]) return EHW.hoursRule[h];
+    if (h < 6) return '每周时间较少：只排核心任务，保留复盘；拓展与加练先不做。';
+    if (h > 10) return '每周时间较多：增加实验重复与数据分析，不一次塞入过多新技术。';
+    return '显示标准任务。';
+  };
+
+  /* ---------- 起点三问 → 一条推荐（v1.8 §3） ----------
+     只给一条推荐和简短理由，并写明预估时长、是否需要设备、完成条件和下一步。
+     选「还不清楚」时不生成具体路线，改为先看方向卡与导学。 */
+  L.startRecommend = function (a) {
+    a = a || {};
+    var want = a.want || 'unsure';
+    var code = a.code || 'none';
+    var hours = Number(a.hours) || 6;
+    var device = a.device || 'unknown';
+    var cLevel = { none: 'A', course: 'B', solo: 'D', unsure: 'A' }[code] || 'A';
+    var base = {
+      want: want, code: code, hours: hours, device: device,
+      profilePatch: { cLevel: cLevel, weeklyHours: hours },
+      pending: [],
+      ai: { enabled: false, routes: [], mainRoute: null, level: {} }
+    };
+    var pending = base.pending;
+
+    if (want === 'unsure') {
+      return Object.assign(base, {
+        direction: 'unsure',
+        showDirections: true,
+        title: '先各看一节导学，再决定方向',
+        onboarding: 'OB-HW',
+        reason: '你还不确定想从哪开始——这很正常。三节导学各 5—8 分钟，都不需要开发板；哪一节让你想继续，就从哪一节开始。',
+        minutes: '每节约 5—8 分钟',
+        needs: '不需要开发板，也不需要模型账号',
+        done: '看完一节导学，能说出它解决什么问题',
+        next: { label: '从「让设备动起来」开始', onboarding: 'OB-HW' }
+      });
+    }
+
+    if (want === 'hardware') {
+      if (device === 'board') pending.push('开发板型号待确认：知道型号后到「实验室成长」补上，路线会自动换成对应分支');
+      if (device === 'phone') pending.push('暂时只有手机：先完成概念类导学与模拟练习；需要电脑的任务会标出「需要电脑」');
+      if (device === 'none') pending.push('还没有开发板：先做虚拟开发板三节，拿到板子后从 W04 接着做');
+      var altHw = code === 'solo' && device === 'board'
+        ? { label: '已有基础？直接看 W04 跟做课', lesson: 'W04' }
+        : (code === 'none' || code === 'unsure'
+          ? { label: '完全没写过代码？先补 C 基础 W00A', week: 'W00A' }
+          : { label: '先看虚拟开发板第 2 节：让灯按节奏闪', sim: 'SIM-2' });
+      return Object.assign(base, {
+        direction: 'hardware',
+        title: '从「让设备动起来」开始',
+        onboarding: 'OB-HW',
+        reason: '你想先让设备动起来。第一节只看一件事：程序怎样让一盏灯改变状态——这是以后判断程序有没有跑成功的第一种现象。',
+        minutes: '约 5 分钟',
+        needs: '不需要开发板（网页演示设备）',
+        done: '能选出熄灯动作，并说明灯是因为收到指令才改变',
+        next: { label: '开始第一节导学', onboarding: 'OB-HW' },
+        alt: altHw
+      });
+    }
+
+    if (want === 'software') {
+      base.ai = { enabled: true, routes: ['A'], mainRoute: 'A', level: { A: 'zero' } };
+      if (device === 'phone') pending.push('暂时只有手机：导学与读数判断可以先做；写脚本和做页面需要电脑');
+      return Object.assign(base, {
+        direction: 'software',
+        title: '从「做一个有用的软件」开始',
+        onboarding: 'OB-SW',
+        reason: '你想先做软件。第一节先看懂一件事：多一条记录，结果为什么会变——这是所有数据处理和页面的起点。',
+        minutes: '约 5—8 分钟',
+        needs: '不需要开发板；后续写脚本需要电脑',
+        done: '能预判加入哪一条会超限，并说出依据是「和阈值比较」',
+        next: { label: '开始第一节导学', onboarding: 'OB-SW' },
+        alt: { label: '跳过导学，直接读一份实验数据（AI-EX-01）', task: 'AI-EX-01' }
+      });
+    }
+
+    /* want === 'ai' */
+    base.ai = { enabled: true, routes: ['C'], mainRoute: 'C', level: { C: 'zero' } };
+    if (device === 'phone') pending.push('暂时只有手机：导学可以先做；调用模型和本地工具需要电脑');
+    pending.push('模型调用条件可稍后补：没有模型账号时先用站内样例练判断');
+    return Object.assign(base, {
+      direction: 'ai',
+      title: '从「用 AI 帮忙解决问题」开始',
+      onboarding: 'OB-AI',
+      reason: '你想先学会用 AI。第一节不教怎么提问，而是教更重要的一件事：这条回答的依据在哪里。',
+      minutes: '约 5—8 分钟',
+      needs: '不需要模型账号（站内样例）',
+      done: '能找到原句，并选择「需核对另一块板的说明」',
+      next: { label: '开始第一节导学', onboarding: 'OB-AI' },
+      alt: { label: '跳过导学，直接给答案找依据（AI-EX-03）', task: 'AI-EX-03' }
+    });
+  };
+
+  /* 常规预算与本周临时预算：统一读取同一份有效值（§6 S5） */
+  L.budget = function (s) {
+    s = s || {};
+    var ai = s.ai || {};
+    var regular = Number(ai.regularHours != null ? ai.regularHours : (s.profile || {}).weeklyHours) || 0;
+    var ov = ai.weekOverride && ai.weekOverride.weekKey ? ai.weekOverride : null;
+    return { regular: regular, override: ov };
+  };
+
+  /* 已选择「加入本周」的导学，生成可追踪任务（§6 S1）；加入后只出现一次 */
+  L.onboardingTaskList = function (added) {
+    return (EHW.onboarding || []).filter(function (o) { return added && added[o.id]; }).map(function (o) {
+      return {
+        id: o.id, minutes: o.minutesNum || 6, deps: [], cond: null, type: 'core',
+        contiguous: false, route: 'ob', title: o.name, onboarding: true
+      };
+    });
   };
 
   EHW.logic = L;
