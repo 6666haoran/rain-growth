@@ -18,9 +18,12 @@ js/
   data-glossary.js    新手词典（28 条术语）
   data-learning.js    12 周路线 + 3 周补基础 + 平台分支 + 术语接任务
   data-projects.js    7 个硬件项目方案 + 筛选维度
-  data-lessons.js     STM32 跟做课（W04 / W05，批次 1）
+  data-lessons.js     STM32 跟做课 W04 / W05（批次 1）
+  data-lessons-extra.js  STM32 跟做课 W06–W08（批次 2）、选修实验与排错总索引（批次 3）
   data-ai.js          计算机与 AI 实践专题：五条路线、3 个短练习、能力检查、
                       软件项目、赛事卡（届次与日期只写核实过的）
+  data-ai-extra.js    专题批次 2 / 3：路线补全、最小方案步骤、大创示例、
+                      团队分工与材料、可穿戴实验
   data-misc.js        评估问卷、竞赛、实验室、资源库
   logic.js            推荐与路线生成规则 + 动态排程（改版设计 §6）
   store.js            LocalStorage 存储与备份导入导出
@@ -28,6 +31,7 @@ js/
 tools/
   verify-scenarios.js 8 组画像推荐逻辑自检
   verify-schedule.js  动态排程 + 旧备份兼容自检
+  verify-content.js   内容完整性自检（课程/路线/项目的引用一致性与必填字段）
   make-zip.js         打包离线 zip（条目名 UTF-8）
   inspect-zip.js      zip 内容自检
 ```
@@ -35,7 +39,8 @@ tools/
 ## 更新发布流程
 
 1. 修改文件后本地自测；
-2. 逻辑改动跑一遍 `node tools/verify-scenarios.js` 和 `node tools/verify-schedule.js`；
+2. 逻辑与内容改动跑三套自检：
+   `node tools/verify-scenarios.js`、`node tools/verify-schedule.js`、`node tools/verify-content.js`；
 3. 提交并推送到 `main`，GitHub Pages 会自动更新；
 4. **同时递增 `index.html` 里静态资源的 `?v=` 版本号**，避免用户拿到新 HTML + 旧 JS 的半更新状态；
 5. 用户刷新页面即拿到新版，其本地进度不受影响。

@@ -30,7 +30,7 @@ window.EHW = window.EHW || {};
   var STATUS = {
     not_started: '未开始', in_progress: '进行中', done: '已完成', blocked: '遇到问题'
   };
-  var VERSION = 'v1.4';
+  var VERSION = 'v1.5';
   var DIFF = { beginner: '入门', intermediate: '进阶', advanced: '挑战' };
   var TASK_TYPE = { core: '核心', extend: '拓展', plus: '加练' };
 
@@ -972,11 +972,35 @@ window.EHW = window.EHW || {};
         '<span class="small muted">进度沿用 W04–W08 周计划，勾选后自动计入「我的进度」</span></div>' +
         '<div class="path-cards">' + cards + '</div>' +
         '<p class="tiny muted mt-8">专业名词（MCU、GPIO、串口、ADC…）在对应课程里第一次出现时解释，不用提前背。</p>' +
+      '</div>' +
+      '<div class="entry-block"><div class="entry-label">卡住了？按现象查</div>' +
+        '<label class="field"><span class="field-label">输入现象关键词，例如：下载、找不到板、乱码、读数不变、亮度</span>' +
+        '<input type="search" id="troubleSearch" value="' + esc(state.ui.troubleQuery || '') + '" placeholder="下载失败 / 串口乱码 / 扫描不到设备"></label>' +
+        '<div id="troubleResults" class="mt-12">' + renderTroubleResults(state.ui.troubleQuery || '') + '</div>' +
       '</div></div>';
+  }
+
+  function renderTroubleResults(query) {
+    var q = (query || '').trim().toLowerCase();
+    var all = EHW.troubleshootingIndex ? EHW.troubleshootingIndex() : [];
+    var hits = !q ? all.slice(0, 4) : all.filter(function (g) {
+      var hay = (g.lessonTitle + ' ' + g.group + ' ' + g.items.join(' ')).toLowerCase();
+      return hay.indexOf(q) > -1;
+    });
+    if (!hits.length) {
+      return '<div class="empty">没有匹配的卡点。换个关键词试试，或直接打开对应课程看「常见卡点」。</div>';
+    }
+    return hits.map(function (g) {
+      return '<details class="acc"><summary>' + esc(g.group) +
+        '<span class="sum-right">' + esc(g.lessonId + ' · ' + g.lessonTitle) + '</span></summary>' +
+        '<div class="acc-body"><ul class="small">' + g.items.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
+        '<button class="btn btn-ghost btn-sm mt-8" data-action="open-lesson" data-lesson="' + g.lessonId + '">打开这一课</button></div></details>';
+    }).join('') + (q ? '' : '<p class="tiny muted mt-8">默认显示前 4 组；输入关键词可查全部 ' + all.length + ' 组。</p>');
   }
 
   function renderLesson() {
     var id = state.ui.lessonId;
+    if (id && id.indexOf('EL-') === 0) return renderElective(id);
     var L1 = EHW.lessons[id];
     if (!L1) {
       return '<div class="empty">这一课还没上线。<button class="btn btn-ghost btn-sm" data-action="nav" data-page="learning">返回学习路线</button></div>';
@@ -1042,6 +1066,16 @@ window.EHW = window.EHW || {};
           '<div class="acc-body"><ul class="small">' + t.items.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div></details>';
       }).join('') + '</section>';
 
+    /* 示例 CSV（W08） */
+    if (L1.sampleCsv) {
+      html += '<section class="section" id="lessonSample"><h2>示例 CSV</h2>' +
+        '<div class="card"><p class="small mb-12">' + esc(L1.sampleCsv.note) + '</p>' +
+        '<pre class="codebox">' + esc(L1.sampleCsv.rows.join('\n')) + '</pre>' +
+        '<div class="btn-row mt-12"><button class="btn btn-secondary btn-sm" data-action="download-sample-csv" data-lesson="' + id + '">下载 ' + esc(L1.sampleCsv.name) + '</button></div>' +
+        '<details class="acc mt-12"><summary>做完再看参考结论</summary><div class="acc-body"><p class="small">' + esc(L1.sampleCsv.answer) + '</p></div></details>' +
+        '</div></section>';
+    }
+
     /* 完成标准（复用周计划任务） */
     html += '<section class="section" id="lessonAccept"><h2>完成标准</h2>' +
       '<p class="section-sub">勾选表示已自测通过；这些任务和「学习路线」里是同一批，进度自动同步。</p>' +
@@ -1051,9 +1085,70 @@ window.EHW = window.EHW || {};
       (L1.nextLesson
         ? '<button class="btn btn-secondary" data-action="open-lesson" data-lesson="' + L1.nextLesson + '">下一课：' + esc(EHW.lessons[L1.nextLesson].title) + '</button>'
         : '<button class="btn btn-secondary" data-action="nav" data-page="learning">回到周计划</button>') +
+      (L1.nextProject
+        ? '<button class="btn btn-secondary" data-action="open-project" data-id="' + L1.nextProject + '">接项目 ' + L1.nextProject + '：看完整方案</button>'
+        : '') +
       '</div></div></section>';
 
     html += '<div class="note note-info"><span class="note-ico">➡️</span><div>' + esc(L1.nextHint) + '</div></div>';
+
+    /* 选修实验入口（批次 3） */
+    if (id === 'W08' && EHW.electives && EHW.electives.length) {
+      html += '<section class="section"><h2>选修实验</h2>' +
+        '<p class="section-sub">做完采集器后可以选做；不是必做，但项目 A 会用到。</p>' +
+        '<div class="grid grid-3">' + EHW.electives.map(function (e) {
+          return '<div class="card"><div class="card-head"><h3>' + esc(e.title) + '</h3></div>' +
+            '<p class="small">' + esc(e.subtitle) + ' · 约 ' + esc(e.minutesText) + '</p>' +
+            '<p class="small mt-8">' + esc(e.outcome) + '</p>' +
+            '<button class="btn btn-secondary btn-sm mt-12" data-action="open-lesson" data-lesson="' + e.id + '">查看实验</button></div>';
+        }).join('') + '</div></section>';
+    }
+    return html;
+  }
+
+  function renderElective(id) {
+    var e = EHW.electiveById(id);
+    if (!e) {
+      return '<div class="empty">找不到这个选修实验。<button class="btn btn-ghost btn-sm" data-action="nav" data-page="learning">返回学习路线</button></div>';
+    }
+    var related = (e.relatedTaskIds || []).map(function (tid) {
+      var w = route.weeks.filter(function (wk) { return wk.tasks.some(function (t) { return t.id === tid; }); })[0];
+      return w ? w.tasks.filter(function (t) { return t.id === tid; })[0] : null;
+    }).filter(Boolean);
+
+    var html = '<div class="row mb-12">' +
+      '<button class="btn btn-ghost btn-sm" data-action="open-lesson" data-lesson="W08">← 返回 W08</button>' +
+      '<span class="badge badge-brand">' + esc(e.subtitle) + '</span></div>';
+
+    html += '<section class="lesson-hero"><div class="lh-kicker">STM32 选修实验 · ' + esc(e.id) + '</div>' +
+      '<h2>' + esc(e.title) + '</h2>' +
+      '<div class="lh-grid">' +
+        '<div class="lh-cell"><div class="lh-label">实验成果</div><p>' + esc(e.outcome) + '</p></div>' +
+        '<div class="lh-cell"><div class="lh-label">所需器材</div><ul>' + e.gear.map(function (g) { return '<li>' + esc(g) + '</li>'; }).join('') + '</ul></div>' +
+        '<div class="lh-cell lh-cell-narrow"><div class="lh-label">预计用时</div><p class="lh-time">' + esc(e.minutesText) + '</p>' +
+          '<button class="btn btn-primary mt-12" data-action="scroll-to" data-target="elSteps">开始实验</button></div>' +
+      '</div></section>';
+
+    html += '<section class="section mt-24" id="elSteps"><h2>跟做步骤</h2>' +
+      '<div class="card"><ol class="step-list">' + e.steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol>' +
+      (e.note ? '<div class="note note-info mt-12"><span class="note-ico">💡</span><div>' + esc(e.note) + '</div></div>' : '') +
+      '</div></section>';
+
+    html += '<section class="section"><h2>预期现象</h2><div class="card"><p>' + esc(e.expected) + '</p>' +
+      '<div class="tiny muted mt-8">做到这几点算完成：</div>' +
+      '<ul class="small mt-8">' + e.acceptance.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul></div></section>';
+
+    html += '<section class="section"><h2>常见卡点</h2>' +
+      e.triage.map(function (t, i) {
+        return '<details class="acc"' + (i === 0 ? ' open' : '') + '><summary>' + esc(t.title) + '</summary>' +
+          '<div class="acc-body"><ul class="small">' + t.items.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div></details>';
+      }).join('') + '</section>';
+
+    if (related.length) {
+      html += '<section class="section"><h2>对应的周计划任务</h2>' +
+        '<p class="section-sub">选修实验不新增任务，勾选这些任务即可记录进度。</p>' +
+        '<div class="card">' + related.map(function (t) { return renderTask(t); }).join('') + '</div></section>';
+    }
     return html;
   }
 
@@ -1206,8 +1301,8 @@ window.EHW = window.EHW || {};
 
   function renderMaps() {
     var maps = EHW.ai.routes.filter(function (r) { return r.map; });
-    return '<section class="section"><h2>进阶地图</h2>' +
-      '<p class="section-sub">模型原理和算法竞赛先给入门任务与地图，后续批次逐步补齐。</p>' +
+    var html = '<section class="section"><h2>进阶地图</h2>' +
+      '<p class="section-sub">模型原理和算法竞赛已补全为完整路线；地图用来查漏补缺。</p>' +
       '<div class="grid grid-2">' + maps.map(function (r) {
         return '<div class="card"><div class="card-head"><h3>' + esc(r.name) + '</h3><span class="sub">路线 ' + r.id + '</span></div>' +
           r.map.map(function (st) {
@@ -1215,6 +1310,45 @@ window.EHW = window.EHW || {};
               '<div>' + st.items.map(function (x) { return '<span class="tag">' + esc(x) + '</span>'; }).join('') + '</div></div>';
           }).join('') + '</div>';
       }).join('') + '</div></section>';
+
+    var w = EHW.ai.wearable;
+    if (w) {
+      html += '<section class="section"><h2>' + esc(w.title) + '</h2>' +
+        '<div class="card"><p class="small">' + esc(w.goal) + '</p>' +
+        '<ol class="small mt-8">' + w.steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol>' +
+        '<p class="small mt-12"><span class="muted">硬件：</span>' + esc(w.hardware) + '</p>' +
+        '<div class="note note-warn mt-8"><span class="note-ico">⚠️</span><div>' + esc(w.caution) + '</div></div>' +
+        '<button class="btn btn-secondary btn-sm mt-12" data-action="ai-open-task" data-id="AI-D-01">从「' + esc(taskTitle('AI-D-01')) + '」开始</button></div></section>';
+    }
+    return html;
+  }
+
+  function renderTeamAndDachuang() {
+    var d = EHW.ai.dachuangExample;
+    var html = '';
+    if (d) {
+      html += '<section class="section"><h2>大创示例</h2>' +
+        '<div class="card"><div class="card-head"><h3>' + esc(d.title) + '</h3>' +
+        '<span class="sub">研究问题：' + esc(d.question) + '</span></div>' +
+        '<ol class="small">' + d.steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol>' +
+        '<p class="small mt-12"><span class="muted">留档：</span>' + esc(d.evidence) + '</p>' +
+        '<div class="note note-warn mt-8"><span class="note-ico">📌</span><div>' + esc(d.caution) + '</div></div>' +
+        '<div class="btn-row mt-12"><button class="btn btn-secondary btn-sm" data-action="ai-open-task" data-id="AI-EX-03">从「' + esc(taskTitle('AI-EX-03')) + '」开始</button></div>' +
+        '</div></section>';
+    }
+    if (EHW.ai.teamRoles && EHW.ai.teamRoles.length) {
+      html += '<section class="section"><h2>团队分工与材料</h2>' +
+        '<div class="grid grid-2">' +
+        '<div class="card"><div class="card-head"><h3>三人分工参考</h3></div>' +
+        EHW.ai.teamRoles.map(function (r) {
+          return '<div class="mb-12"><div class="strong small">' + esc(r.role) + '</div><p class="small">' + esc(r.detail) + '</p></div>';
+        }).join('') + '</div>' +
+        '<div class="card"><div class="card-head"><h3>要留的材料</h3></div>' +
+        '<ul class="small">' + EHW.ai.teamMaterials.map(function (m) { return '<li>' + esc(m) + '</li>'; }).join('') + '</ul>' +
+        '<p class="small muted mt-8">材料齐了，答辩和申报都只是把已有东西整理出来。</p></div>' +
+        '</div></section>';
+    }
+    return html;
   }
 
   function renderDeadlines() {
@@ -1278,6 +1412,7 @@ window.EHW = window.EHW || {};
     html += renderRouteCards();
     html += renderExercises();
     html += renderMaps();
+    html += renderTeamAndDachuang();
     if (ai.enabled) html += renderDeadlines();
     html += '<section class="section"><h2>课程与赛事参考</h2>' +
       EHW.ai.references.map(function (g) {
@@ -1529,6 +1664,8 @@ window.EHW = window.EHW || {};
             '<div class="pc-metric"><div class="pm-label">最小可用版本</div><div class="pm-value">' + esc(p.mvp) + '</div></div>' +
             '<div class="pc-metric"><div class="pm-label">建议留档</div><div class="pm-value">' + esc(p.evidence) + '</div></div>' +
           '</div>' +
+          (p.mvpSteps ? '<div class="small"><span class="muted">最小方案步骤：</span></div><ol class="small mt-8">' +
+            p.mvpSteps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol>' : '') +
           '<div class="small"><span class="muted">核心问题：</span>' + esc(p.coreQuestion) + '</div>' +
           '<div class="small muted">' + esc(p.link) + '</div>' +
           '<div class="pc-foot"><button class="btn btn-primary btn-sm" data-action="ai-open-task" data-id="' + p.firstTask + '">从第一项任务开始</button>' +
@@ -2491,6 +2628,19 @@ window.EHW = window.EHW || {};
       S.save();
       render();
     },
+    'download-sample-csv': function (el) {
+      var L1 = EHW.lessons[el.dataset.lesson];
+      if (!L1 || !L1.sampleCsv) return;
+      var blob = new Blob(['\uFEFF' + L1.sampleCsv.rows.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = L1.sampleCsv.name;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(a.href);
+      toast('示例 CSV 已下载，用表格工具打开就能画曲线。');
+    },
     'scroll-to': function (el) {
       var t = document.getElementById(el.dataset.target);
       if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -2974,6 +3124,12 @@ window.EHW = window.EHW || {};
       render();
       var next = $('#glossarySearch');
       if (next) { next.focus(); next.setSelectionRange(pos, pos); }
+    } else if (el.id === 'troubleSearch') {
+      /* 排错索引：只重绘结果区，避免输入框失焦 */
+      state.ui.troubleQuery = el.value;
+      S.save();
+      var box = $('#troubleResults');
+      if (box) box.innerHTML = renderTroubleResults(el.value);
     } else if (el.dataset.action === 'lab-value') {
       var f = el.dataset.field;
       state.labConditions[f] = state.labConditions[f] || { status: 'unknown', value: '' };
