@@ -51,7 +51,9 @@ window.EHW = window.EHW || {};
         deadlines: [],
         evidence: {}
       },
-      ui: { page: 'dashboard', hoursView: null, branchView: null, detailId: 'A', filters: {} }
+      /* 首项任务 WARM-01：三关里用户写的代码（改错后刷新也不丢） */
+      warm: { code: ['', '', ''] },
+      ui: { page: 'dashboard', hoursView: null, branchView: null, detailId: 'A', filters: {}, warmLevel: 0 }
     };
   }
 

@@ -687,5 +687,94 @@ window.EHW = window.EHW || {};
     };
   };
 
+  /* ---------- WARM-01 虚拟开发板：微型语言解析（v1.7）
+     新生第一次写程序，最常见的失败不是逻辑错，而是标点、大小写、括号。
+     所以只允许 4 种语句，逐行解析；任何看不懂的行都返回「行号 + 修法」，
+     且永远不可能写出死循环卡死页面（repeat 次数封顶、执行步数封顶）。 */
+  L.warmParse = function (code) {
+    function err(line, msg) { return { ok: false, line: line, msg: msg }; }
+
+    function stripComment(s) { /* 去掉 // 注释，引号里的不算 */
+      var q = null, out = '';
+      for (var k = 0; k < s.length; k++) {
+        var c = s[k];
+        if (q) { out += c; if (c === q) q = null; }
+        else if (c === '"' || c === "'") { q = c; out += c; }
+        else if (c === '/' && s[k + 1] === '/') return out;
+        else out += c;
+      }
+      return out;
+    }
+    function splitStatements(s) { /* 按引号外的分号拆成多条语句 */
+      var parts = [], cur = '', q = null;
+      for (var k = 0; k < s.length; k++) {
+        var c = s[k];
+        if (q) { cur += c; if (c === q) q = null; }
+        else if (c === '"' || c === "'") { q = c; cur += c; }
+        else if (c === ';') { parts.push(cur); cur = ''; }
+        else cur += c;
+      }
+      parts.push(cur);
+      return parts;
+    }
+    function fullWidthOutsideQuotes(s) { /* 引号外的全角字符 → 新手第一个坑 */
+      var q = null;
+      for (var k = 0; k < s.length; k++) {
+        var c = s[k];
+        if (q) { if (c === q) q = null; }
+        else if (c === '"' || c === "'") q = c;
+        else if (s.charCodeAt(k) > 0xFF) return c;
+      }
+      return null;
+    }
+
+    var lines = String(code || '').split('\n');
+    var prog = [];
+    var stack = [];
+    var m, i, j, piece, fw;
+
+    for (i = 0; i < lines.length; i++) {
+      var pieces = splitStatements(stripComment(lines[i]));
+      for (j = 0; j < pieces.length; j++) {
+        piece = pieces[j].trim();
+        if (!piece) continue;
+        if (piece === '}') {
+          if (!stack.length) return err(i + 1, '这个「}」前面没有对应的 repeat(次数) {。');
+          var blk = stack.pop();
+          (stack.length ? stack[stack.length - 1].body : prog).push(blk);
+          continue;
+        }
+        if (piece === '{') return err(i + 1, '单独的「{」不能出现。循环要写成 repeat(次数) {，把要重复的动作用下一行写，最后一行单独写一个「}」。');
+        if ((m = piece.match(/^repeat\s*\(\s*(\d+)\s*\)\s*\{\s*$/))) {
+          stack.push({ repeat: Math.min(parseInt(m[1], 10), 200), body: [] });
+          continue;
+        }
+        if ((m = piece.match(/^led\s*\(\s*(true|false)\s*\)$/))) {
+          (stack.length ? stack[stack.length - 1].body : prog).push({ op: 'led', on: m[1] === 'true' });
+          continue;
+        }
+        if ((m = piece.match(/^wait\s*\(\s*(\d+(?:\.\d+)?)\s*\)$/))) {
+          (stack.length ? stack[stack.length - 1].body : prog).push({ op: 'wait', ms: Math.min(Math.max(parseFloat(m[1]), 0), 5000) });
+          continue;
+        }
+        if ((m = piece.match(/^print\s*\(\s*"([^"]*)"\s*\)$/))) {
+          (stack.length ? stack[stack.length - 1].body : prog).push({ op: 'print', text: m[1] });
+          continue;
+        }
+        /* 认不出来：先给最可能的修法，再兜底 */
+        fw = fullWidthOutsideQuotes(piece);
+        if (fw) return err(i + 1, '代码里出现了中文或全角字符「' + fw + '」。写程序请把输入法切成英文（引号里的文字不受影响）。这是新手的第一个坑：中文标点和英文标点看起来几乎一样，程序却分得清清楚楚。');
+        if (/^led/.test(piece)) return err(i + 1, 'led 的括号里只能填 true（亮）或 false（灭），而且是小写，例如 led(true)。');
+        if (/^wait/.test(piece)) return err(i + 1, 'wait 的括号里必须是数字（毫秒），例如 wait(500) 表示等 0.5 秒。');
+        if (/^print/.test(piece)) return err(i + 1, 'print 的文字要用英文双引号包住，例如 print("hello");。');
+        if (/^repeat/.test(piece)) return err(i + 1, '循环这样写：repeat(5) { ——括号里是次数，后面跟一个 {，要重复的动作用下一行写，最后一行单独写一个 }。');
+        return err(i + 1, '这一行我看不懂：「' + (piece.length > 24 ? piece.slice(0, 24) + '…' : piece) + '」。这块虚拟板只认识四种命令：led(true/false)、wait(毫秒)、print("文字")、repeat(次数) { … }。');
+      }
+    }
+    if (stack.length) return err(lines.length, 'repeat 的「{」还缺少一个配对的「}」——每个 { 都要有一个 } 收尾。');
+    if (!prog.length) return err(0, '程序是空的——至少写一条命令再运行。');
+    return { ok: true, prog: prog };
+  };
+
   EHW.logic = L;
 })();

@@ -83,6 +83,45 @@ check('D/E 已补全为完整路线', ai.routes.filter((r) => r.id === 'D' || r.
 check('三条短练习都在且共享路线存在', ai.exercises.length === 3 && ai.exercises.every((e) => e.shared.every((s) => ai.routes.some((r) => r.id === s))));
 check('短练习引用的下一步存在', ai.exercises.every((e) => knownIds.has(e.next)), ai.exercises.map((e) => e.id + '→' + e.next).join(' '));
 
+/* ---------- 首项任务 WARM-01（虚拟开发板） ---------- */
+console.log('\n首项任务 WARM-01（虚拟开发板三关）');
+const ft = EHW.firstTask;
+check('三关齐全且字段完整', Array.isArray(ft.levels) && ft.levels.length === 3 &&
+  ft.levels.every((l) => l.name && l.task && l.code && l.expected && l.why && l.check),
+  ft.levels ? ft.levels.map((l) => l.name).join(' / ') : '无');
+ft.levels.forEach((l) => {
+  const r = EHW.logic.warmParse(l.code);
+  check('关卡代码可解析：' + l.name, r.ok, r.ok ? '' : '第 ' + r.line + ' 行：' + r.msg);
+});
+const l2 = ft.levels.find((l) => l.extra);
+check('选做循环代码可解析', !!l2 && EHW.logic.warmParse(l2.extra.code).ok);
+/* 新生最容易踩的坑：每一个都必须被拒绝，并给出修法 */
+const badCases = [
+  ['led（true）;', '全角括号'],
+  ['led(True);', '大小写'],
+  ['wait(abc);', 'wait 非数字'],
+  ['print(hello);', 'print 缺引号'],
+  ['repeat(2) {\n  led(true);', 'repeat 未闭合'],
+  ['}', '多余的 }'],
+  ['', '空程序'],
+  ['跳舞吧', '完全不认识的指令']
+];
+badCases.forEach(([code, why]) => {
+  const r = EHW.logic.warmParse(code);
+  check('拒绝坏程序：' + why, !r.ok && r.msg.length > 4, r.ok ? '竟然解析通过了' : r.msg.slice(0, 18));
+});
+const okCases = [
+  ['led(true)', '末尾分号可省'],
+  ['led(true); led(false);', '一行多条'],
+  ['print("温度 25.5;正常");', '引号里的分号与中文'],
+  ['led(true); // 打开灯', '注释'],
+  ['repeat(3) {\n  print("hi");\n  wait(100);\n}', '嵌套在循环里的语句']
+];
+okCases.forEach(([code, why]) => {
+  const r = EHW.logic.warmParse(code);
+  check('接受好程序：' + why, r.ok, r.ok ? '' : '第 ' + r.line + ' 行：' + r.msg);
+});
+
 /* ---------- 项目 / 大创 / 团队 ---------- */
 console.log('\n项目与大创');
 check('四个软件项目都有最小方案步骤', ai.projects.every((p) => p.mvpSteps && p.mvpSteps.length >= 3));

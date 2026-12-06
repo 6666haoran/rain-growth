@@ -30,7 +30,7 @@ window.EHW = window.EHW || {};
   var STATUS = {
     not_started: '未开始', in_progress: '进行中', done: '已完成', blocked: '遇到问题'
   };
-  var VERSION = 'v1.6';
+  var VERSION = 'v1.7';
   var DIFF = { beginner: '入门', intermediate: '进阶', advanced: '挑战' };
   var TASK_TYPE = { core: '核心', extend: '拓展', plus: '加练' };
 
@@ -363,7 +363,8 @@ window.EHW = window.EHW || {};
   var SKIP_SELECTOR = 'button,a,label,summary,code,textarea,input,select,option,.term,.badge,.chip,' +
     '.nav-item,.wiz-step,.no-term,.status-seg,.seg,.pc-metric,.pc-title,.pc-short,.hero-meta,.stat,' +
     '.week-head,.gc-term,.side-card,.task-title,.focus-title,.card-head,.opt-list,.filter-group,' +
-    '.route-map,.brand,.topbar,.mobile-nav,.ladder-lv,.module-level,.timer-display,.tl-card h4,pre,.codebox';
+    '.route-map,.brand,.topbar,.mobile-nav,.ladder-lv,.module-level,.timer-display,.tl-card h4,pre,.codebox,' +
+    '.sim-mon'; /* 终端读出区是程序输出，不该出现可点的术语链接 */
   var TERM_VARIANTS = [];
   EHW.glossary.forEach(function (t) {
     [t.term].concat(t.alias || []).forEach(function (v) { TERM_VARIANTS.push({ v: v, id: t.id }); });
@@ -681,19 +682,17 @@ window.EHW = window.EHW || {};
       html += '<section class="section mt-16" id="firstTask"><div class="card" style="border-color:var(--brand-500);box-shadow:0 0 0 3px var(--brand-50)">' +
         '<div class="card-head"><h2>第一项任务：' + esc(ft.title) + '</h2>' +
         '<span class="badge badge-brand">约 ' + ft.minutes + ' 分钟</span>' +
-        '<span class="badge">有电脑就能做，不需要开发板</span></div>' +
+        '<span class="badge">写几行小代码 · 不需要开发板</span></div>' +
         '<p>' + esc(ft.intro) + '</p>' +
-        dataRow(ft.data, '℃', ft.threshold) +
-        '<h4 class="mt-16 mb-8" style="font-size:14.5px">怎么做</h4>' +
-        '<ol class="step-list">' + ft.steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol>' +
-        '<h4 class="mt-16 mb-8" style="font-size:14.5px">做到什么算完成</h4>' +
-        '<div class="accept-list">' + ft.acceptance.map(function (a, i) {
+        warmSimHtml(ft, warmChecks) +
+        '<h4 class="mt-16 mb-8" style="font-size:14.5px">做到什么算完成（三关各一条）</h4>' +
+        '<div class="accept-list">' + ft.levels.map(function (l, i) {
           var on = !!warmChecks[i];
-          return '<label class="accept-item' + (on ? ' done' : '') + '"><input type="checkbox" data-action="toggle-accept" data-id="WARM-01" data-index="' + i + '"' + (on ? ' checked' : '') + '><span>' + esc(a) + '</span></label>';
+          return '<label class="accept-item' + (on ? ' done' : '') + '"><input type="checkbox" data-action="toggle-accept" data-id="WARM-01" data-index="' + i + '"' + (on ? ' checked' : '') + '><span>' + esc(l.check) + '</span></label>';
         }).join('') + '</div>' +
-        '<div class="btn-row mt-16"><button class="btn btn-primary" data-action="toggle-task" data-id="WARM-01">标记完成</button>' +
+        '<div class="btn-row mt-16"><button class="btn btn-primary" data-action="toggle-task" data-id="WARM-01">三关做完，标记完成</button>' +
         '<button class="btn btn-ghost" data-action="quick-start">1 分钟快速评估</button>' +
-        '<button class="btn btn-ghost" data-action="go-week" data-week="W06">拿到板子后的下一关：读真实传感器</button></div>' +
+        '<button class="btn btn-ghost" data-action="go-week" data-week="W04">预览 W04：在真板子上重做</button></div>' +
         '<div class="note note-info mt-12"><span class="note-ico">' + ico('link') + '</span><div>' + esc(ft.link) + '</div></div>' +
         '</div></section>';
     }
@@ -718,7 +717,7 @@ window.EHW = window.EHW || {};
         if (f.type === 'warm') {
           return '<div class="focus-item"><span class="focus-num">' + (i + 1) + '</span><div class="focus-body">' +
             '<div class="focus-title">第一项任务：' + esc(EHW.firstTask.title) + '</div>' +
-            '<div class="focus-meta">约 15 分钟 · 有电脑就能做 · 不需要开发板</div></div>' +
+            '<div class="focus-meta">约 15 分钟 · 在虚拟开发板上写三段小程序 · 不需要开发板</div></div>' +
             '<button class="btn btn-secondary btn-sm" data-action="go-first-task">查看任务</button></div>';
         }
         if (f.type === 'pending') {
@@ -774,6 +773,117 @@ window.EHW = window.EHW || {};
     }).join('') +
       (threshold !== undefined ? '<span class="dr-th">阈值 ' + threshold + ' ' + esc(unit) + '</span>' : '') +
       '</div>';
+  }
+
+  /* ============ WARM-01：虚拟开发板模拟器（v1.7） ============
+     灯和监视器状态放在模块变量里：勾选完成/切关等重绘不会清掉运行结果；
+     用户写的代码存进 state.warm.code，改错后刷新也不丢。 */
+  var warmMon = ['— 虚拟开发板已上电 —'];
+  var warmLed = false;
+  var warmErr = null;
+  var warmToken = 0; /* 每次运行 +1；旧运行自动作废，两段程序不会抢同一块板 */
+
+  function warmLedSet(on) {
+    warmLed = on;
+    var el = $('#simLed');
+    if (el) el.classList.toggle('on', on);
+  }
+
+  function warmMonHtml() {
+    if (warmMon.length > 40) warmMon = warmMon.slice(-40);
+    return warmMon.map(function (t, i) {
+      return '<div' + (i === 0 && t.charAt(0) === '—' ? ' class="mon-hint"' : '') + '>' + esc(t) + '</div>';
+    }).join('');
+  }
+
+  function warmMonRender() {
+    var box = $('#simMon');
+    if (box) {
+      box.innerHTML = warmMonHtml();
+      box.scrollTop = box.scrollHeight;
+    }
+  }
+
+  function warmSimHtml(ft, checks) {
+    var lvl = Math.min(Math.max(state.ui.warmLevel || 0, 0), ft.levels.length - 1);
+    var L = ft.levels[lvl];
+    var saved = (state.warm && state.warm.code && state.warm.code[lvl]) || '';
+    var code = saved || L.code;
+    return '<div class="seg warm-seg mt-8">' + ft.levels.map(function (l, i) {
+      return '<button aria-pressed="' + (i === lvl) + '" data-action="warm-level" data-level="' + i + '">' + esc(l.name) + (checks[i] ? ' ✓' : '') + '</button>';
+    }).join('') + '</div>' +
+      '<div class="sim mt-12">' +
+        '<div class="sim-board">' +
+          '<div class="sim-board-chip"><span class="sim-led' + (warmLed ? ' on' : '') + '" id="simLed"></span><span class="sim-led-name">板载 LED</span></div>' +
+          '<div class="sim-mon" id="simMon">' + warmMonHtml() + '</div>' +
+        '</div>' +
+        '<label class="field"><span class="field-label">你的程序（标点必须是英文的）</span>' +
+        '<textarea id="simCode" class="sim-code" rows="5" spellcheck="false">' + esc(code) + '</textarea></label>' +
+        '<div class="btn-row mt-12">' +
+          '<button class="btn btn-primary" data-action="sim-run">运行</button>' +
+          '<button class="btn btn-ghost btn-sm" data-action="sim-clear">清空监视器</button>' +
+          '<button class="btn btn-ghost btn-sm" data-action="sim-reset-code">恢复示例代码</button>' +
+        '</div>' +
+        '<div class="sim-err" id="simErr"' + (warmErr ? '' : ' style="display:none"') + '>' + esc(warmErr || '') + '</div>' +
+      '</div>' +
+      '<div class="warm-guide mt-16">' +
+        '<h4>做什么</h4><p>' + esc(L.task) + '</p>' +
+        '<h4>屏幕上应该看到</h4><p>' + esc(L.expected) + '</p>' +
+        '<h4>这一关在练什么</h4><p>' + esc(L.why) + '</p>' +
+        (L.extra ? '<details class="acc mt-12"><summary>' + esc(L.extra.label) + '</summary><div class="acc-body">' +
+          '<pre class="codebox">' + esc(L.extra.code) + '</pre>' +
+          '<p class="mt-8">' + esc(L.extra.why) + '</p>' +
+          '<button class="btn btn-secondary btn-sm mt-8" data-action="sim-fill" data-level="' + lvl + '">把这段填进代码框</button></div></details>' : '') +
+      '</div>';
+  }
+
+  function warmRun() {
+    var ta = $('#simCode');
+    if (!ta) return;
+    var lvl = Math.min(state.ui.warmLevel || 0, EHW.firstTask.levels.length - 1);
+    state.warm.code[lvl] = ta.value;
+    S.save();
+    var res = EHW.logic.warmParse(ta.value);
+    var errBox = $('#simErr');
+    if (!res.ok) {
+      warmErr = (res.line ? '第 ' + res.line + ' 行：' : '') + res.msg;
+      if (errBox) { errBox.textContent = warmErr; errBox.style.display = 'block'; }
+      return;
+    }
+    warmErr = null;
+    if (errBox) errBox.style.display = 'none';
+    warmToken++;
+    var tok = warmToken;
+    var steps = 0;
+    function execList(list) {
+      var k = 0;
+      function step() {
+        if (tok !== warmToken) return Promise.resolve(); /* 已经点了新的运行，这段作废 */
+        if (k >= list.length) return Promise.resolve();
+        var node = list[k++];
+        steps++;
+        if (steps > 800) {
+          warmMon.push('（执行步数太多，已自动停止——把 repeat 的次数改小一点）');
+          warmMonRender();
+          return Promise.resolve();
+        }
+        if (node.op === 'led') { warmLedSet(node.on); return step(); }
+        if (node.op === 'print') { warmMon.push(node.text); warmMonRender(); return step(); }
+        if (node.op === 'wait') return new Promise(function (r) { setTimeout(r, node.ms); }).then(step);
+        if (node.body) { /* repeat 块：循环本身也是有限步，永远造不出死循环 */
+          var times = node.repeat, t = 0;
+          function once() {
+            if (tok !== warmToken || t >= times) return Promise.resolve();
+            t++;
+            return execList(node.body).then(once);
+          }
+          return once().then(step);
+        }
+        return step();
+      }
+      return step();
+    }
+    execList(res.prog);
   }
 
   /* ============ 页面：我的起点（评估向导 + 结果） ============ */
@@ -2555,6 +2665,34 @@ window.EHW = window.EHW || {};
       var el = document.getElementById('firstTask');
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     },
+    /* ---------- WARM-01 虚拟开发板 ---------- */
+    'warm-level': function (el) {
+      state.ui.warmLevel = Number(el.dataset.level);
+      S.save();
+      render(); /* 灯和监视器在模块变量里，重绘不清空 */
+    },
+    'sim-run': function () { warmRun(); },
+    'sim-clear': function () {
+      warmToken++;
+      warmMon = ['— 监视器已清空 —'];
+      warmMonRender();
+    },
+    'sim-reset-code': function () {
+      var lvl = Math.min(state.ui.warmLevel || 0, EHW.firstTask.levels.length - 1);
+      state.warm.code[lvl] = EHW.firstTask.levels[lvl].code;
+      S.save();
+      var ta = $('#simCode');
+      if (ta) ta.value = state.warm.code[lvl];
+    },
+    'sim-fill': function (el) {
+      var lvl = Number(el.dataset.level);
+      var ex = EHW.firstTask.levels[lvl] && EHW.firstTask.levels[lvl].extra;
+      if (!ex) return;
+      state.warm.code[lvl] = ex.code;
+      S.save();
+      var ta = $('#simCode');
+      if (ta) ta.value = ex.code;
+    },
     'quick-start': function () {
       state.ui.assessMode = 'quick';
       state.ui.quickStep = 0;
@@ -3157,6 +3295,11 @@ window.EHW = window.EHW || {};
       var f = el.dataset.field;
       state.labConditions[f] = state.labConditions[f] || { status: 'unknown', value: '' };
       state.labConditions[f].value = el.value;
+      S.save();
+    } else if (el.id === 'simCode') {
+      /* 热身练习：代码随打随存，不重绘（避免光标丢失、运行结果被清掉） */
+      var wl = Math.min(state.ui.warmLevel || 0, EHW.firstTask.levels.length - 1);
+      state.warm.code[wl] = el.value;
       S.save();
     }
   });

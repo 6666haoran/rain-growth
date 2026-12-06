@@ -269,3 +269,9 @@ td.row-head, th.row-head { background: transparent; color: var(--ink-2); }
   .card-head .spacer { display: none; }
   .card-head .sub { flex: 1 1 100%; }
 }
+
+/* ---------- WARM-01 虚拟开发板：贴合清爽文档风 ---------- */
+.warm-seg button { padding: 7px 14px; }
+.sim { border-radius: var(--radius-sm); padding: 18px; background: var(--surface-2); border-color: var(--line); }
+.sim-err { border-radius: 4px var(--radius-sm) var(--radius-sm) 4px; }
+.warm-guide p { color: var(--ink-2); }

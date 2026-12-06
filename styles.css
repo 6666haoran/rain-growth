@@ -728,3 +728,44 @@ details.acc > .acc-body > *:first-child { margin-top: 14px; }
 @media (max-width: 560px) {
   #aiPlan .grid-4, #aiPlanHome .grid-4 { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* ---------------- WARM-01 虚拟开发板（v1.7） ---------------- */
+.warm-seg { flex-wrap: wrap; }
+.warm-seg button { font-size: 13px; }
+.sim { border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; background: var(--surface-2); }
+.sim-board { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.sim-board-chip {
+  flex: 0 1 150px; min-width: 132px;
+  background: #0d1424; border-radius: 10px; padding: 16px 14px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+}
+.sim-led {
+  width: 18px; height: 18px; border-radius: 50%;
+  background: #232c49; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .08);
+  transition: background .12s ease, box-shadow .12s ease;
+}
+.sim-led.on { background: #4ade80; box-shadow: 0 0 16px 5px rgba(74, 222, 128, .45); }
+.sim-led-name { color: #93a4c8; font-size: 12px; letter-spacing: .06em; }
+.sim-mon {
+  flex: 1 1 240px;
+  background: #0d1424; border-radius: 10px;
+  font-family: var(--mono); font-size: 13px; line-height: 1.75; color: #9fe8c0;
+  padding: 10px 14px; min-height: 84px; max-height: 150px;
+  overflow-y: auto; white-space: pre-wrap;
+}
+.sim-mon .mon-hint { color: #566180; }
+.sim-code { font-family: var(--mono); font-size: 14px; line-height: 1.6; }
+.sim-err {
+  margin-top: 12px; padding: 11px 14px;
+  border-left: 3px solid var(--risk-600); border-radius: 6px;
+  background: var(--risk-50); color: var(--risk-700);
+  font-size: 14px; line-height: 1.6;
+}
+.warm-guide h4 { font-size: 12.5px; letter-spacing: .08em; color: var(--ink-3); margin: 14px 0 4px; }
+.warm-guide h4:first-child { margin-top: 0; }
+.warm-guide p { font-size: 15px; margin: 0; }
+.warm-guide .codebox { margin-top: 8px; }
+@media (max-width: 560px) {
+  .sim-board-chip { flex: 1 1 100%; flex-direction: row; justify-content: flex-start; padding: 12px 16px; }
+  .sim-mon { flex: 1 1 100%; max-height: 120px; }
+}
